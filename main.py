@@ -15,6 +15,7 @@ import argparse
 import json
 import sys
 from copy import deepcopy
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -88,6 +89,18 @@ def _write_json(path: Path, payload: dict) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def _make_run_dir(results_root: Path, mode: str) -> Path:
+    """
+    Create an output directory for this run.
+
+    User can rename this folder later to label important runs.
+    """
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    run_dir = results_root / "runs" / f"{ts}_{mode}"
+    run_dir.mkdir(parents=True, exist_ok=False)
+    return run_dir
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="DQN Lunar Lander (refactored)")
     parser.add_argument("--config", type=Path, default=ROOT / "config.yaml", help="Path to YAML config")
@@ -126,13 +139,31 @@ def main() -> None:
     cfg = resolve_cfg_paths(load_config(args.config), ROOT)
     cfg = merge_cli_overrides(cfg, args)
 
-    results_dir = Path(cfg["paths"]["results"])
-    ckpt_dir = Path(cfg["paths"]["checkpoints"])
-    results_dir.mkdir(parents=True, exist_ok=True)
-    ckpt_dir.mkdir(parents=True, exist_ok=True)
+    results_root = Path(cfg["paths"]["results"])
+    ckpt_root = Path(cfg["paths"]["checkpoints"])
+    results_root.mkdir(parents=True, exist_ok=True)
+    ckpt_root.mkdir(parents=True, exist_ok=True)
 
-    default_ckpt = ckpt_dir / str(cfg["paths"]["model_filename"])
-    ckpt_path = Path(args.checkpoint) if args.checkpoint is not None else default_ckpt
+    # Per-run output directory; user can rename later.
+    run_dir = _make_run_dir(results_root, args.mode)
+    run_ckpt_dir = run_dir / "checkpoints"
+    run_ckpt_dir.mkdir(parents=True, exist_ok=True)
+    run_results_dir = run_dir / "results"
+    run_results_dir.mkdir(parents=True, exist_ok=True)
+    # Snapshot config used for this run (for reproducibility).
+    _write_json(run_dir / "config_snapshot.json", cfg)
+
+    default_ckpt = ckpt_root / str(cfg["paths"]["model_filename"])
+    # For modes that TRAIN, write checkpoints into the run folder.
+    if args.mode in ("quick", "structcmp", "seedcmp", "train", "sweep", "full"):
+        ckpt_dir = run_ckpt_dir
+        ckpt_path = ckpt_dir / str(cfg["paths"]["model_filename"])
+        if args.checkpoint is not None:
+            # Allow explicit override even in training modes.
+            ckpt_path = Path(args.checkpoint)
+    else:
+        ckpt_dir = ckpt_root
+        ckpt_path = Path(args.checkpoint) if args.checkpoint is not None else default_ckpt
 
     agent = None
     train_scores: list[float] | None = None
@@ -143,12 +174,12 @@ def main() -> None:
         print("快速迭代：1 seed + 1 config（训练 + 测试，不跑超参实验）")
         print("=" * 60)
         agent, train_scores = run_training(cfg, save_path=ckpt_path)
-        plot_training_rewards(train_scores, results_dir / "training_rewards.png")
+        plot_training_rewards(train_scores, run_results_dir / "training_rewards.png")
         test_scores = run_evaluation(agent, cfg)
-        plot_test_rewards(test_scores, results_dir / "test_rewards.png")
+        plot_test_rewards(test_scores, run_results_dir / "test_rewards.png")
         summary = {"mode": "quick", "train": {"episodes": len(train_scores)}, "test": _stats(test_scores)}
-        _write_json(results_dir / "quick_summary.json", summary)
-        print("\n全部完成！结果已保存至:", results_dir.resolve())
+        _write_json(run_dir / "quick_summary.json", summary)
+        print("\n全部完成！结果已保存至:", run_dir.resolve())
         return
 
     if args.mode == "structcmp":
@@ -181,9 +212,9 @@ def main() -> None:
 
             ckpt = ckpt_dir / f"structcmp_{name}.pth"
             agent_i, train_i = run_training(cfg_run, save_path=ckpt, quiet=False)
-            plot_training_rewards(train_i, results_dir / f"structcmp_{name}_training.png", title=f"Training Rewards ({name})")
+            plot_training_rewards(train_i, run_results_dir / f"structcmp_{name}_training.png", title=f"Training Rewards ({name})")
             test_i = run_evaluation(agent_i, cfg_run, quiet=False)
-            plot_test_rewards(test_i, results_dir / f"structcmp_{name}_test.png")
+            plot_test_rewards(test_i, run_results_dir / f"structcmp_{name}_test.png")
 
             runs.append(
                 {
@@ -196,8 +227,8 @@ def main() -> None:
             )
 
         summary = {"mode": "structcmp", "seed": base_seed, "runs": runs}
-        _write_json(results_dir / "structcmp_summary.json", summary)
-        print("\n全部完成！结果已保存至:", results_dir.resolve())
+        _write_json(run_dir / "structcmp_summary.json", summary)
+        print("\n全部完成！结果已保存至:", run_dir.resolve())
         return
 
     if args.mode == "seedcmp":
@@ -224,9 +255,9 @@ def main() -> None:
 
             ckpt = ckpt_dir / f"seedcmp_seed{seed_i}.pth"
             agent_i, train_i = run_training(cfg_run, save_path=ckpt, quiet=False)
-            plot_training_rewards(train_i, results_dir / f"seedcmp_seed{seed_i}_training.png", title=f"Training Rewards (seed={seed_i})")
+            plot_training_rewards(train_i, run_results_dir / f"seedcmp_seed{seed_i}_training.png", title=f"Training Rewards (seed={seed_i})")
             test_i = run_evaluation(agent_i, cfg_run, quiet=False)
-            plot_test_rewards(test_i, results_dir / f"seedcmp_seed{seed_i}_test.png")
+            plot_test_rewards(test_i, run_results_dir / f"seedcmp_seed{seed_i}_test.png")
 
             runs.append(
                 {
@@ -245,8 +276,8 @@ def main() -> None:
             "mean_of_means": float(np.mean(means)) if means else float("nan"),
             "std_of_means": float(np.std(means)) if means else float("nan"),
         }
-        _write_json(results_dir / "seedcmp_summary.json", summary)
-        print("\n全部完成！结果已保存至:", results_dir.resolve())
+        _write_json(run_dir / "seedcmp_summary.json", summary)
+        print("\n全部完成！结果已保存至:", run_dir.resolve())
         return
 
     if args.mode == "sweep":
@@ -254,8 +285,8 @@ def main() -> None:
         print("超参数实验：仅运行 sweep（不训练/不测试基准模型）")
         print("=" * 60)
         exp_results = run_hyperparameter_sweep(cfg, checkpoint_dir=ckpt_dir)
-        plot_hyperparameter_results(exp_results, results_dir / "hyperparameter_results.png")
-        print("\n全部完成！结果已保存至:", results_dir.resolve())
+        plot_hyperparameter_results(exp_results, run_results_dir / "hyperparameter_results.png")
+        print("\n全部完成！结果已保存至:", run_dir.resolve())
         return
 
     if args.mode in ("train", "full"):
@@ -264,7 +295,7 @@ def main() -> None:
         print("=" * 60)
         agent, train_scores = run_training(cfg, save_path=ckpt_path)
         assert train_scores is not None
-        plot_training_rewards(train_scores, results_dir / "training_rewards.png")
+        plot_training_rewards(train_scores, run_results_dir / "training_rewards.png")
 
     if args.mode in ("test", "full"):
         print("\n" + "=" * 60)
@@ -274,16 +305,16 @@ def main() -> None:
             agent = load_agent_for_eval(cfg, ckpt_path)
         assert agent is not None
         test_scores = run_evaluation(agent, cfg)
-        plot_test_rewards(test_scores, results_dir / "test_rewards.png")
+        plot_test_rewards(test_scores, run_results_dir / "test_rewards.png")
 
     if args.mode == "full" and not args.no_hyperexp:
         print("\n" + "=" * 60)
         print("阶段 3/3: 超参数实验（见 config.yaml）")
         print("=" * 60)
         exp_results = run_hyperparameter_sweep(cfg, checkpoint_dir=ckpt_dir)
-        plot_hyperparameter_results(exp_results, results_dir / "hyperparameter_results.png")
+        plot_hyperparameter_results(exp_results, run_results_dir / "hyperparameter_results.png")
 
-    print("\n全部完成！结果已保存至:", results_dir.resolve())
+    print("\n全部完成！结果已保存至:", run_dir.resolve())
 
 
 if __name__ == "__main__":

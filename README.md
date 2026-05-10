@@ -81,13 +81,16 @@ python main.py --mode train --env_id LunarLander-v3 --lr 5e-4 --episodes 500
 
 ## Outputs
 
-Figures are written to `results/`:
+Each run writes outputs into a new timestamped folder under `results/runs/`.
+You can rename the run folder afterwards to label good experiments.
+
+Figures are written under `<run>/results/`:
 
 - `training_rewards.png`
 - `test_rewards.png`
 - `hyperparameter_results.png` (full mode unless `--no_hyperexp`)
 
-Weights are written to `checkpoints/` (default filename from `config.yaml`).
+Weights are written under `<run>/checkpoints/` (default filename from `config.yaml`).
 
 ## Notes
 
