@@ -1,0 +1,290 @@
+"""
+Entry point for the refactored Lunar Lander DQN project.
+
+Run from the project root, e.g.:
+
+    python main.py --mode full
+    python main.py --mode sweep
+    python main.py --mode train --episodes 800
+    python main.py --mode test --checkpoint checkpoints/dqn_lunar_lander.pth
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from copy import deepcopy
+from pathlib import Path
+
+import numpy as np
+import yaml
+
+ROOT = Path(__file__).resolve().parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from src.experiments.evaluate import load_agent_for_eval, run_evaluation
+from src.experiments.hyperparam import run_hyperparameter_sweep
+from src.experiments.report_figures import (
+    plot_hyperparameter_results,
+    plot_test_rewards,
+    plot_training_rewards,
+)
+from src.experiments.train import run_training
+
+
+def load_config(path: Path) -> dict:
+    with path.open("r", encoding="utf-8") as f:
+        data = yaml.safe_load(f)
+    if not isinstance(data, dict):
+        raise ValueError("config root must be a mapping")
+    return data
+
+
+def resolve_cfg_paths(cfg: dict, root: Path) -> dict:
+    cfg = deepcopy(cfg)
+    paths = dict(cfg["paths"])
+    paths["results"] = str((root / paths["results"]).resolve())
+    paths["checkpoints"] = str((root / paths["checkpoints"]).resolve())
+    cfg["paths"] = paths
+    return cfg
+
+
+def merge_cli_overrides(cfg: dict, args: argparse.Namespace) -> dict:
+    cfg = deepcopy(cfg)
+    t = dict(cfg["training"])
+    if args.episodes is not None:
+        t["n_episodes"] = int(args.episodes)
+    if args.lr is not None:
+        t["lr"] = float(args.lr)
+    if args.gamma is not None:
+        t["gamma"] = float(args.gamma)
+    if args.batch_size is not None:
+        t["batch_size"] = int(args.batch_size)
+    cfg["training"] = t
+
+    if args.env_id is not None:
+        cfg["env_id"] = str(args.env_id)
+    if args.seed is not None:
+        cfg["seed"] = int(args.seed)
+    if args.device is not None:
+        cfg["device"] = str(args.device)
+    return cfg
+
+
+def _stats(scores: list[float]) -> dict:
+    arr = np.asarray(scores, dtype=np.float64)
+    return {
+        "mean": float(arr.mean()) if arr.size else float("nan"),
+        "std": float(arr.std()) if arr.size else float("nan"),
+        "min": float(arr.min()) if arr.size else float("nan"),
+        "max": float(arr.max()) if arr.size else float("nan"),
+    }
+
+
+def _write_json(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="DQN Lunar Lander (refactored)")
+    parser.add_argument("--config", type=Path, default=ROOT / "config.yaml", help="Path to YAML config")
+    parser.add_argument(
+        "--mode",
+        choices=["quick", "structcmp", "seedcmp", "train", "test", "sweep", "full"],
+        default="full",
+        help=(
+            "quick: 1 seed + 1 config (train+test, fast iteration); "
+            "structcmp: 1 seed + 3 configs (compare agent structure); "
+            "seedcmp: 5 seeds + same config (compare config changes); "
+            "train/test/sweep/full are legacy pipeline modes"
+        ),
+    )
+    parser.add_argument(
+        "--checkpoint",
+        type=Path,
+        default=None,
+        help="Weights for test mode (default: checkpoints/<model_filename> from config)",
+    )
+    parser.add_argument("--episodes", type=int, default=None, help="Override training.n_episodes")
+    parser.add_argument("--lr", type=float, default=None, help="Override training.lr")
+    parser.add_argument("--gamma", type=float, default=None, help="Override training.gamma")
+    parser.add_argument("--batch_size", type=int, default=None, help="Override training.batch_size")
+    parser.add_argument("--env_id", type=str, default=None, help="Override env_id (e.g. LunarLander-v3)")
+    parser.add_argument("--seed", type=int, default=None, help="Override global seed")
+    parser.add_argument(
+        "--device",
+        type=str,
+        default=None,
+        help="Override device: auto | cpu | cuda | cuda:N | N (e.g. 0 for GPU 0)",
+    )
+    parser.add_argument("--no_hyperexp", action="store_true", help="Skip hyperparameter sweep in full mode")
+    args = parser.parse_args()
+
+    cfg = resolve_cfg_paths(load_config(args.config), ROOT)
+    cfg = merge_cli_overrides(cfg, args)
+
+    results_dir = Path(cfg["paths"]["results"])
+    ckpt_dir = Path(cfg["paths"]["checkpoints"])
+    results_dir.mkdir(parents=True, exist_ok=True)
+    ckpt_dir.mkdir(parents=True, exist_ok=True)
+
+    default_ckpt = ckpt_dir / str(cfg["paths"]["model_filename"])
+    ckpt_path = Path(args.checkpoint) if args.checkpoint is not None else default_ckpt
+
+    agent = None
+    train_scores: list[float] | None = None
+
+    if args.mode == "quick":
+        # Equivalent to: train + test, but explicitly skips sweep.
+        print("=" * 60)
+        print("快速迭代：1 seed + 1 config（训练 + 测试，不跑超参实验）")
+        print("=" * 60)
+        agent, train_scores = run_training(cfg, save_path=ckpt_path)
+        plot_training_rewards(train_scores, results_dir / "training_rewards.png")
+        test_scores = run_evaluation(agent, cfg)
+        plot_test_rewards(test_scores, results_dir / "test_rewards.png")
+        summary = {"mode": "quick", "train": {"episodes": len(train_scores)}, "test": _stats(test_scores)}
+        _write_json(results_dir / "quick_summary.json", summary)
+        print("\n全部完成！结果已保存至:", results_dir.resolve())
+        return
+
+    if args.mode == "structcmp":
+        print("=" * 60)
+        print("结构对比：1 seed + 3 configs（训练 + 测试）")
+        print("=" * 60)
+        comp = cfg.get("comparisons", {}) or {}
+        configs = comp.get("struct_configs") or []
+        if not configs:
+            raise ValueError("comparisons.struct_configs is missing in config.yaml")
+
+        # Optional override for faster comparisons
+        n_ep_override = comp.get("n_episodes", None)
+
+        runs = []
+        base_seed = int(cfg["seed"])
+        for item in configs:
+            name = str(item["name"])
+            cfg_run = deepcopy(cfg)
+            cfg_run["seed"] = base_seed
+            cfg_run["evaluation"] = dict(cfg_run["evaluation"])
+            cfg_run["evaluation"]["test_seed"] = base_seed
+
+            cfg_run["training"] = dict(cfg_run["training"])
+            cfg_run["training"]["lr"] = float(item["lr"])
+            cfg_run["training"]["gamma"] = float(item["gamma"])
+            cfg_run["training"]["batch_size"] = int(item["batch_size"])
+            if n_ep_override is not None:
+                cfg_run["training"]["n_episodes"] = int(n_ep_override)
+
+            ckpt = ckpt_dir / f"structcmp_{name}.pth"
+            agent_i, train_i = run_training(cfg_run, save_path=ckpt, quiet=False)
+            plot_training_rewards(train_i, results_dir / f"structcmp_{name}_training.png", title=f"Training Rewards ({name})")
+            test_i = run_evaluation(agent_i, cfg_run, quiet=False)
+            plot_test_rewards(test_i, results_dir / f"structcmp_{name}_test.png")
+
+            runs.append(
+                {
+                    "name": name,
+                    "config": {"lr": cfg_run["training"]["lr"], "gamma": cfg_run["training"]["gamma"], "batch_size": cfg_run["training"]["batch_size"]},
+                    "train_episodes": len(train_i),
+                    "test": _stats(test_i),
+                    "checkpoint": str(ckpt),
+                }
+            )
+
+        summary = {"mode": "structcmp", "seed": base_seed, "runs": runs}
+        _write_json(results_dir / "structcmp_summary.json", summary)
+        print("\n全部完成！结果已保存至:", results_dir.resolve())
+        return
+
+    if args.mode == "seedcmp":
+        print("=" * 60)
+        print("配置对比：5 seeds + 同一 config（训练 + 测试）")
+        print("=" * 60)
+        comp = cfg.get("comparisons", {}) or {}
+        seeds = comp.get("seeds") or []
+        if not seeds:
+            raise ValueError("comparisons.seeds is missing in config.yaml")
+
+        n_ep_override = comp.get("n_episodes", None)
+
+        runs = []
+        for seed in seeds:
+            seed_i = int(seed)
+            cfg_run = deepcopy(cfg)
+            cfg_run["seed"] = seed_i
+            cfg_run["evaluation"] = dict(cfg_run["evaluation"])
+            cfg_run["evaluation"]["test_seed"] = seed_i
+            if n_ep_override is not None:
+                cfg_run["training"] = dict(cfg_run["training"])
+                cfg_run["training"]["n_episodes"] = int(n_ep_override)
+
+            ckpt = ckpt_dir / f"seedcmp_seed{seed_i}.pth"
+            agent_i, train_i = run_training(cfg_run, save_path=ckpt, quiet=False)
+            plot_training_rewards(train_i, results_dir / f"seedcmp_seed{seed_i}_training.png", title=f"Training Rewards (seed={seed_i})")
+            test_i = run_evaluation(agent_i, cfg_run, quiet=False)
+            plot_test_rewards(test_i, results_dir / f"seedcmp_seed{seed_i}_test.png")
+
+            runs.append(
+                {
+                    "seed": seed_i,
+                    "train_episodes": len(train_i),
+                    "test": _stats(test_i),
+                    "checkpoint": str(ckpt),
+                }
+            )
+
+        means = [r["test"]["mean"] for r in runs]
+        summary = {
+            "mode": "seedcmp",
+            "config": {"lr": cfg["training"]["lr"], "gamma": cfg["training"]["gamma"], "batch_size": cfg["training"]["batch_size"]},
+            "per_seed": runs,
+            "mean_of_means": float(np.mean(means)) if means else float("nan"),
+            "std_of_means": float(np.std(means)) if means else float("nan"),
+        }
+        _write_json(results_dir / "seedcmp_summary.json", summary)
+        print("\n全部完成！结果已保存至:", results_dir.resolve())
+        return
+
+    if args.mode == "sweep":
+        print("=" * 60)
+        print("超参数实验：仅运行 sweep（不训练/不测试基准模型）")
+        print("=" * 60)
+        exp_results = run_hyperparameter_sweep(cfg, checkpoint_dir=ckpt_dir)
+        plot_hyperparameter_results(exp_results, results_dir / "hyperparameter_results.png")
+        print("\n全部完成！结果已保存至:", results_dir.resolve())
+        return
+
+    if args.mode in ("train", "full"):
+        print("=" * 60)
+        print("阶段 1/3: 训练 DQN Agent")
+        print("=" * 60)
+        agent, train_scores = run_training(cfg, save_path=ckpt_path)
+        assert train_scores is not None
+        plot_training_rewards(train_scores, results_dir / "training_rewards.png")
+
+    if args.mode in ("test", "full"):
+        print("\n" + "=" * 60)
+        print("阶段 2/3: 测试 Agent（100 连续 episode）")
+        print("=" * 60)
+        if args.mode == "test":
+            agent = load_agent_for_eval(cfg, ckpt_path)
+        assert agent is not None
+        test_scores = run_evaluation(agent, cfg)
+        plot_test_rewards(test_scores, results_dir / "test_rewards.png")
+
+    if args.mode == "full" and not args.no_hyperexp:
+        print("\n" + "=" * 60)
+        print("阶段 3/3: 超参数实验（见 config.yaml）")
+        print("=" * 60)
+        exp_results = run_hyperparameter_sweep(cfg, checkpoint_dir=ckpt_dir)
+        plot_hyperparameter_results(exp_results, results_dir / "hyperparameter_results.png")
+
+    print("\n全部完成！结果已保存至:", results_dir.resolve())
+
+
+if __name__ == "__main__":
+    main()

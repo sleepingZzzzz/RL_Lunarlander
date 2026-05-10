@@ -1,0 +1,45 @@
+# Project root config (loaded by main.py). Paths are relative to project root unless absolute.
+
+# Gymnasium >= 1.x raises DeprecatedEnv for LunarLander-v2; use v3 (same task, maintained build).
+env_id: "LunarLander-v3"
+seed: 42
+# First GPU. Alternatives: 0 (YAML int), "cuda:1", "cuda". Use "auto" for CUDA-if-available else CPU.
+device: "cuda:0"
+
+training:
+  lr: 5.0e-4
+  gamma: 0.99
+  batch_size: 64
+  buffer_size: 100000
+  tau: 0.001
+  eps_start: 1.0
+  eps_end: 0.01
+  eps_decay: 0.995
+  update_every: 4
+  n_episodes: 1000
+  max_t: 1000
+
+paths:
+  results: "results"
+  checkpoints: "checkpoints"
+  model_filename: "dqn_lunar_lander.pth"
+
+evaluation:
+  n_episodes: 100
+  test_seed: 42
+
+hyperparameter_sweep:
+  n_episodes: 500
+  experiments:
+    - name: "Learning Rate (lr)"
+      param: "lr"
+      values: [0.001, 0.0005, 0.0001]
+      labels: ["1e-3", "5e-4 (default)", "1e-4"]
+    - name: "Discount Factor (γ)"
+      param: "gamma"
+      values: [0.95, 0.99, 1.0]
+      labels: ["0.95", "0.99 (default)", "1.0"]
+    - name: "Batch Size"
+      param: "batch_size"
+      values: [32, 64, 128]
+      labels: ["32", "64 (default)", "128"]

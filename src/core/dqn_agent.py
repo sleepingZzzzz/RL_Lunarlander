@@ -1,0 +1,148 @@
+"""Double DQN agent with soft target updates and epsilon-greedy exploration."""
+
+from __future__ import annotations
+
+import random
+from typing import Any
+
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.optim as optim
+
+from .q_network import QNetwork
+from .replay_buffer import ReplayBuffer
+
+
+def resolve_torch_device(device_cfg: Any) -> torch.device:
+    """
+    Map config/CLI ``device`` to ``torch.device``.
+
+    - ``auto``: use CUDA if available, else CPU
+    - ``cpu``: CPU
+    - ``cuda`` → ``cuda:0``; ``cuda:N`` → N-th GPU
+    - integer ``N`` (e.g. YAML ``device: 0``) → ``cuda:N``
+    - string ``\"0\"`` / ``\"1\"`` → ``cuda:0``, ``cuda:1``
+    """
+    if device_cfg is None:
+        device_cfg = "auto"
+    if device_cfg == "auto":
+        return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    if device_cfg == "cpu":
+        return torch.device("cpu")
+
+    if isinstance(device_cfg, int):
+        if device_cfg < 0:
+            raise ValueError(f"Invalid GPU index: {device_cfg}")
+        if not torch.cuda.is_available():
+            raise RuntimeError(
+                f"Requested GPU cuda:{device_cfg} but CUDA is not available. "
+                "Install a CUDA-enabled PyTorch build and NVIDIA drivers, "
+                "or set device to cpu / auto in config.yaml."
+            )
+        return torch.device(f"cuda:{device_cfg}")
+
+    s = str(device_cfg).strip().lower()
+    if s == "cuda":
+        s = "cuda:0"
+    if s.startswith("cuda:"):
+        if not torch.cuda.is_available():
+            raise RuntimeError(
+                "Requested CUDA but it is not available. "
+                "Use device: cpu or auto in config.yaml, or install CUDA PyTorch."
+            )
+        return torch.device(s)
+    if s.isdigit():
+        idx = int(s)
+        if not torch.cuda.is_available():
+            raise RuntimeError(
+                f"Requested GPU cuda:{idx} but CUDA is not available. "
+                "Use device: cpu or auto, or install CUDA PyTorch."
+            )
+        return torch.device(f"cuda:{idx}")
+
+    raise ValueError(
+        f"Unknown device {device_cfg!r}. "
+        "Use auto, cpu, cuda, cuda:N, or integer N (e.g. 0 for first GPU)."
+    )
+
+
+class DQNAgent:
+    def __init__(self, state_size: int, action_size: int, hp: dict[str, Any]) -> None:
+        self.state_size = state_size
+        self.action_size = action_size
+        self.hp = hp
+
+        self.device = resolve_torch_device(hp.get("device", "cuda:0"))
+
+        seed = int(hp["seed"])
+        random.seed(seed)
+        np.random.seed(seed)
+        torch.manual_seed(seed)
+
+        self.qnetwork_local = QNetwork(state_size, action_size, seed).to(self.device)
+        self.qnetwork_target = QNetwork(state_size, action_size, seed).to(self.device)
+        self.qnetwork_target.load_state_dict(self.qnetwork_local.state_dict())
+
+        self.optimizer = optim.Adam(self.qnetwork_local.parameters(), lr=float(hp["lr"]))
+        self.memory = ReplayBuffer(int(hp["buffer_size"]), int(hp["batch_size"]), self.device)
+        self.t_step = 0
+        self.epsilon = float(hp["eps_start"])
+
+    def step(self, state: np.ndarray, action: int, reward: float, next_state: np.ndarray, done: bool) -> None:
+        self.memory.add(state, action, reward, next_state, done)
+        self.t_step = (self.t_step + 1) % int(self.hp["update_every"])
+        if self.t_step == 0 and len(self.memory) >= int(self.hp["batch_size"]):
+            experiences = self.memory.sample()
+            self._learn(experiences)
+
+    def act(self, state: np.ndarray) -> int:
+        if random.random() < self.epsilon:
+            return random.randrange(self.action_size)
+        state_t = torch.as_tensor(state, dtype=torch.float32, device=self.device).unsqueeze(0)
+        self.qnetwork_local.eval()
+        with torch.no_grad():
+            action_values = self.qnetwork_local(state_t)
+        self.qnetwork_local.train()
+        return int(action_values.argmax(dim=1).item())
+
+    def decay_epsilon(self) -> None:
+        self.epsilon = max(float(self.hp["eps_end"]), self.epsilon * float(self.hp["eps_decay"]))
+
+    def _learn(
+        self,
+        experiences: tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor],
+    ) -> None:
+        states, actions, rewards, next_states, dones = experiences
+
+        next_actions = self.qnetwork_local(next_states).argmax(dim=1, keepdim=True)
+        q_targets_next = self.qnetwork_target(next_states).gather(1, next_actions).detach()
+        q_targets = rewards + float(self.hp["gamma"]) * q_targets_next * (1.0 - dones)
+        q_expected = self.qnetwork_local(states).gather(1, actions)
+
+        loss = nn.MSELoss()(q_expected, q_targets)
+        self.optimizer.zero_grad()
+        loss.backward()
+        self.optimizer.step()
+
+        tau = float(self.hp["tau"])
+        for target_param, local_param in zip(
+            self.qnetwork_target.parameters(),
+            self.qnetwork_local.parameters(),
+            strict=True,
+        ):
+            target_param.data.copy_(tau * local_param.data + (1.0 - tau) * target_param.data)
+
+    def save(self, path: str) -> None:
+        torch.save(self.qnetwork_local.state_dict(), path)
+        print(f"模型已保存至 {path}")
+
+    def load(self, path: str) -> None:
+        try:
+            state = torch.load(path, map_location=self.device, weights_only=True)
+        except TypeError:
+            state = torch.load(path, map_location=self.device)
+        self.qnetwork_local.load_state_dict(state)
+        self.qnetwork_target.load_state_dict(state)
+        print(f"模型已从 {path} 加载")

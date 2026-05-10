@@ -1,0 +1,72 @@
+# Project 2 — Lunar Lander (refactored DQN)
+
+This folder contains the **refactored** pipeline under `src/`. The teammate baseline lives in `baseline/` for reference only.
+
+## Layout
+
+- `main.py` — CLI entry (loads `config.yaml` from project root)
+- `config.yaml` — hyperparameters, paths, sweep definitions
+- `src/core/` — `LunarLander` factory + `QNetwork`, `ReplayBuffer`, `DQNAgent`
+- `src/plots/` — plotting utilities (style, smoothing, save)
+- `src/experiments/` — train / evaluate / hyperparameter sweep / report figures
+- `baseline/` — original single-file implementation (not imported by `src`)
+
+## Setup
+
+```bash
+pip install -r requirements.txt
+```
+
+Box2D is required for Lunar Lander. On Windows, if wheels fail, follow Gymnasium Box2D troubleshooting.
+
+**Environment ID:** The course PDF names `LunarLander-v2`. Current Gymnasium versions deprecate `v2` and require `LunarLander-v3` (same discrete task; fixes determinism / obs bounds — see Gymnasium docs). Default in `config.yaml` is `LunarLander-v3`.
+
+**NumPy vs PyTorch:** If you see `NumPy 2.x` errors when importing PyTorch (`_ARRAY_API not found`), downgrade NumPy to 1.x: `pip install "numpy>=1.24,<2"` (already pinned in `requirements.txt`).
+
+## Run
+
+From this directory (`P2/`):
+
+```bash
+python main.py --mode full
+```
+
+Train only:
+
+```bash
+python main.py --mode train --episodes 1000
+```
+
+Test only (loads checkpoint from `config.yaml` paths unless `--checkpoint` is set):
+
+```bash
+python main.py --mode test --checkpoint checkpoints/dqn_lunar_lander.pth
+```
+
+Skip the long hyperparameter sweep:
+
+```bash
+python main.py --mode full --no_hyperexp
+```
+
+Override a few knobs without editing YAML:
+
+```bash
+python main.py --mode train --env_id LunarLander-v3 --lr 5e-4 --episodes 500
+```
+
+## Outputs
+
+Figures are written to `results/`:
+
+- `training_rewards.png`
+- `test_rewards.png`
+- `hyperparameter_results.png` (full mode unless `--no_hyperexp`)
+
+Weights are written to `checkpoints/` (default filename from `config.yaml`).
+
+## Notes
+
+- Default `env_id` is `LunarLander-v3` (required by current Gymnasium; PDF text may still say v2 — note this in your report).
+- Default `device` in `config.yaml` is `cuda:0` (first GPU). Previously `auto` picked CPU when `torch.cuda.is_available()` was false (e.g. CPU-only PyTorch or missing drivers). Use `device: cpu` or `--device cpu` if no GPU; use `auto` to prefer GPU when available without hard-coding an index.
+- Solved criterion (per assignment): average score ≥ 200 over 100 consecutive episodes (evaluation uses `evaluation.n_episodes`).

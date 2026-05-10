@@ -1,0 +1,76 @@
+# Project root config (loaded by main.py). Paths are relative to project root unless absolute.
+
+# Gymnasium >= 1.x raises DeprecatedEnv for LunarLander-v2; use v3 (same task, maintained build).
+env_id: "LunarLander-v3"
+seed: 42
+# First GPU. Alternatives: 0 (YAML int), "cuda:1", "cuda". Use "auto" for CUDA-if-available else CPU.
+device: "cuda:0"
+
+training:
+  lr: 5.0e-4
+  gamma: 0.99
+  batch_size: 64
+  buffer_size: 100000
+  tau: 0.001
+  eps_start: 1.0
+  eps_end: 0.01
+  eps_decay: 0.995
+  update_every: 4
+  n_episodes: 1000
+  max_t: 1000
+  # New training stop rule:
+  # once Avg(100) >= 200 first happens, keep training for this many more episodes
+  # and save the best checkpoint (by highest Avg(100)) within that period.
+  post_solve_buffer: 200
+
+paths:
+  results: "results"
+  checkpoints: "checkpoints"
+  model_filename: "dqn_lunar_lander.pth"
+
+evaluation:
+  n_episodes: 100
+  test_seed: 42
+
+hyperparameter_sweep:
+  n_episodes: 500
+  experiments:
+    - name: "Learning Rate (lr)"
+      param: "lr"
+      values: [0.001, 0.0005, 0.0001]
+      labels: ["1e-3", "5e-4 (default)", "1e-4"]
+    - name: "Discount Factor (γ)"
+      param: "gamma"
+      values: [0.95, 0.99, 1.0]
+      labels: ["0.95", "0.99 (default)", "1.0"]
+    - name: "Batch Size"
+      param: "batch_size"
+      values: [32, 64, 128]
+      labels: ["32", "64 (default)", "128"]
+
+# Comparison protocols for iterative development.
+# - quick: 1 seed + 1 config (your current config)
+# - structcmp: 1 seed + 3 configs (to compare agent structure under several reasonable configs)
+# - seedcmp: 5 seeds + same config (to compare config/training changes robustly)
+comparisons:
+  # Override training episodes for comparisons if you want (null = use training.n_episodes).
+  n_episodes: null
+
+  # Used by seedcmp. Feel free to change.
+  seeds: [42, 43, 44, 45, 46]
+
+  # Used by structcmp: three fixed configs to reduce "it just wasn't tuned" confound.
+  # You can edit these freely; names are used in output filenames.
+  struct_configs:
+    - name: "default"
+      lr: 5.0e-4
+      gamma: 0.99
+      batch_size: 64
+    - name: "high_gamma"
+      lr: 5.0e-4
+      gamma: 1.0
+      batch_size: 64
+    - name: "big_batch"
+      lr: 5.0e-4
+      gamma: 0.99
+      batch_size: 128
