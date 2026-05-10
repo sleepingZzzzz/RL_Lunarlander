@@ -18,6 +18,8 @@ training:
   update_every: 4
   n_episodes: 1000
   max_t: 1000
+  post_solve_buffer: 100
+  save_mode: "best"
 
 paths:
   results: "results"

@@ -1,0 +1,295 @@
+%%%% SELECT ONE OF THE FOLLOWING COMMANDS %%%%%%%%
+
+%%% TEMPLATE FOR PROCEEDINGS TRACK %%%%
+\documentclass[mlmain]{jmlr}
+
+%% TEMPLATE FOR Extended Abstract Track %%%%%%%
+% \documentclass[mlabstract]{jmlr}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% ------------------------
+% Course report note:
+% This template includes a review watermark by default. For this course report
+% (not an anonymous workshop submission), we disable the watermark.
+% ------------------------
+
+
+   
+% The following packages will be automatically loaded:
+% amsmath, amssymb, natbib, graphicx, url, algorithm2e
+
+
+%%% WARNING %%%%
+%%% 1) Please, use the packages automatically loaded to manage references, write equations, and include figures and algorithms. The use of different packages could create problems in the generation of the camera-ready version. Please, follow the examples provided in this file.
+%%% 2) References must be included in a .bib file.
+%%% 3) Write your paper in a single .tex file.
+%%%
+
+%%%% SOFTWARE %%%%
+%%% Many papers have associated code provided. If that is your case, include a link to the code in the paper as usual and provide a link to the code in the following comment too. We will use the link in the next comment when we generate the proceedings.
+%%% Link to code: http://?? (only for camera ready)
+
+ %\usepackage{rotating}% for sideways figures and tables
+\usepackage{longtable}% for long tables
+
+ % The booktabs package is used by this sample document
+ % (it provides \toprule, \midrule and \bottomrule).
+ % Remove the next line if you don't require it.
+\usepackage{booktabs}
+ % The siunitx package is used by this sample document
+ % to align numbers in a column by their decimal point.
+ % Remove the next line if you don't require it.
+\usepackage[load-configurations=version-1]{siunitx} % newer version
+ %\usepackage{siunitx}
+
+% Prevent figures/tables from appearing before their definition.
+\usepackage{flafter}
+% Allow forcing floats to appear "here".
+\usepackage{float}
+
+% Hide colored link borders/colors in the PDF (still clickable).
+\hypersetup{hidelinks}
+
+% Space saving for course-page limits.
+\setlength{\abovedisplayskip}{4pt}
+\setlength{\belowdisplayskip}{4pt}
+\setlength{\abovedisplayshortskip}{2pt}
+\setlength{\belowdisplayshortskip}{2pt}
+\setlength{\itemsep}{2pt}
+\setlength{\topsep}{2pt}
+\setlength{\parskip}{0pt}
+
+ % The following command is just for this sample document:
+\newcommand{\cs}[1]{\texttt{\char`\\#1}}
+
+ % Define an unnumbered theorem just for this sample document:
+\theorembodyfont{\upshape}
+\theoremheaderfont{\scshape}
+\theorempostheader{:}
+\theoremsep{\newline}
+\newtheorem*{note}{Note}
+
+%%%% DON'T CHANGE %%%%%%%%%
+\jmlrvolume{}
+\firstpageno{1}
+\editors{}
+
+\jmlryear{2026}
+\jmlrworkshop{084100251 Reinforcement Learning — Project 1}
+
+%\editor{Editor's name}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+
+\title[TD($\lambda$) Replication]{Replicating Sutton (1988) Figures 3--5 for TD($\lambda$) on the Random Walk}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% THE MANUSCRIPT, DATA AND CODE MUST BE ANONYMIZED DURING THE REVIEW PROCESS. 
+% DON'T INCLUDE ANY INFORMATION ABOUT AUTHORS DURING THE REVIEW PROCESS.
+% Information about authors (Full names, emails, affiliations) have to be provided only for the submission of the camera-ready version.  Only in that case, you can uncomment and use the next blocks.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+ % Use \Name{Author Name} to specify the name.
+
+ % Spaces are used to separate forenames from the surname so that
+ % the surnames can be picked up for the page header and copyright footer.
+ 
+ % If the surname contains spaces, enclose the surname
+ % in braces, e.g. \Name{John {Smith Jones}} similarly
+ % if the name has a "von" part, e.g \Name{Jane {de Winter}}.
+ % If the first letter in the forenames is a diacritic
+ % enclose the diacritic in braces, e.g. \Name{{\'E}louise Smith}
+
+ % *** Make sure there's no spurious space before \nametag ***
+
+ % Two authors with the same address
+%   \author{\Name{Author Name1\nametag{\thanks{with a note}}} \Email{abc@sample.com}\and
+%   \Name{Author Name2} \Email{xyz@sample.com}\\
+%   \addr Address}
+
+  %Three or more authors with the same address:
+%   \author{\Name{Author Name1} \Email{an1@sample.com}\\
+%   \Name{Author Name2} \Email{an2@sample.com}\\
+%   \Name{Author Name3} \Email{an3@sample.com}\\
+%   \Name{Author Name4} \Email{an4@sample.com}\\
+%   \Name{Author Name5} \Email{an5@sample.com}\\
+%   \Name{Author Name6} \Email{an6@sample.com}\\
+%   \Name{Author Name7} \Email{an7@sample.com}\\
+%   \Name{Author Name8} \Email{an8@sample.com}\\
+%   \Name{Author Name9} \Email{an9@sample.com}\\
+%   \Name{Author Name10} \Email{an10@sample.com}\\
+%   \Name{Author Name11} \Email{an11@sample.com}\\
+%   \Name{Author Name12} \Email{an12@sample.com}\\
+%   \Name{Author Name13} \Email{an13@sample.com}\\
+%   \Name{Author Name14} \Email{an14@sample.com}\\
+%   \addr Address}
+
+
+ % Authors with different addresses:
+ % \author{\Name{Author Name1} \Email{abc@sample.com}\\
+ % \addr Address 1
+ % \AND
+ % \Name{Author Name2} \Email{xyz@sample.com}\\
+ % \addr Address 2
+ %}
+
+% Course report author block (non-anonymous).
+\author{\Name{Xiangyun Xiao} \Email{ftxiaoxiangyun@mail.scut.edu.cn}\\
+\addr South China University of Technology\\
+084100251 Reinforcement Learning, Spring 2026}
+
+
+
+\begin{document}
+
+\maketitle
+
+% Override running headers (even/odd pages) for course report.
+\markboth{TD($\lambda$) Replication}{TD($\lambda$) Replication}
+
+\begin{abstract}
+We replicate Sutton (1988) Figures~3--5 for TD($\lambda$) on the bounded random-walk prediction task using accumulating eligibility traces. We align protocols across figures (Figure~3 (ours): repeated presentations with training-set-level updates; Figure~4 (ours): single presentation with per-sequence updates; Figure~5 (ours): best-\(\alpha\) extracted from Figure~4 (ours)) and reproduce the main qualitative trends relative to Figure~3--5 (Sutton). Remaining shifts are consistent with finite-sample training sets and PRNG differences, amplified by heavy-tailed episode lengths at high \(\alpha\).
+\end{abstract}
+\begin{keywords}
+TD($\lambda$); bounded random walk; accumulating eligibility traces; protocol differences; robustness analysis; finite-sample variability
+\end{keywords}
+
+\section{Introduction}
+\label{sec:intro}
+\textbf{Motivation (weather prediction example).} Sutton (1988) motivates TD learning with a simple prediction problem: forecasting whether it will rain tomorrow from a stream of daily observations. The key challenge is \emph{multi-step prediction}: useful intermediate predictions must be improved before the final outcome is observed. Monte Carlo methods wait for the terminal outcome, while temporal-difference (TD) learning bootstraps from successive predictions, updating from one-step prediction differences. Eligibility traces with parameter \(\lambda\) interpolate between local TD-style updates and more global, return-based updates.
+
+\textbf{Scope.} We replicate Sutton (1988) Figures~3--5 on the bounded random-walk task, emphasizing protocol alignment and finite-sample variability. We also cite Sutton and Barto (2020) for complementary discussion of TD prediction and traces~\citep{SB20}.
+\section{Problem Setup}
+\label{sec:setup}
+\textbf{Notation.} We follow Sutton (1988): each sequence is a state trajectory \(\{s_t\}_{t=1}^{m+1}\) where \(s_{m+1}\) is terminal and the outcome is \(z\in\{0,1\}\).
+
+\textbf{Environment.} The bounded random walk has 7 states \(A,B,C,D,E,F,G\), with terminals \(A\) and \(G\). Each walk starts at \(D\), moves left/right with equal probability, and terminates upon reaching \(A\) (\(z=0\)) or \(G\) (\(z=1\)).
+
+\textbf{Representation and prediction.} For nonterminal \(B,\dots,F\) we use one-hot features \(x(s)\in\mathbb{R}^5\) with parameters \(w\in\mathbb{R}^5\) and prediction \(P(s)=w^\top x(s)\). Terminal predictions use \(P(A)=0\) and \(P(G)=1\) (equivalently \(P_{m+1}\equiv z\)).
+
+\textbf{Targets and metric.} True values are \(v^{*}(B\ldots F)=\left[\tfrac{1}{6},\tfrac{2}{6},\tfrac{3}{6},\tfrac{4}{6},\tfrac{5}{6}\right]\). We evaluate \(\mathrm{RMS}(w)=\sqrt{\frac{1}{5}\sum_{s\in\{B,\dots,F\}}\bigl(w(s)-v^{*}(s)\bigr)^2}\).
+
+\textbf{Generated data (by figure).}
+
+Following Sutton (1988), a training set contains 10 sequences and is the unit of averaging. We use \texttt{seed=2}: Figure~4/5 (ours) use \texttt{n\_sets=100} (single presentation, per-sequence updates; also multi-seed summaries over \texttt{100 seeds x 100 sets}), while Figure~3 (ours) uses \texttt{n\_sets=2100} and repeats each training set to convergence (also multi-seed robustness).
+
+\section{Algorithm \& Implementation}
+\label{sec:algo}
+
+This section gives the backward-view TD($\lambda$) update and clarifies the \emph{update level} (when $w$ is changed), which differs across Figures~3--5 in Sutton (1988).
+
+\textbf{Notation.} For a sequence \(\{s_t\}_{t=1}^{m+1}\) with terminal \(s_{m+1}\), define \(P_t \triangleq P(s_t)\). Under the linear/tabular representation, \(\nabla_w P_t = x(s_t)\) is one-hot, and terminal handling follows \sectionref{sec:setup}.
+
+\textbf{TD($\lambda$) with accumulating eligibility traces.} At each time step \(t\), the TD error is \(\delta_t = P_{t+1}-P_t\). The accumulating eligibility trace is updated as \(e_t = \lambda e_{t-1} + \nabla_w P_t\) with \(e_0=0\). The corresponding weight increment (Sutton (1988), Eq.~(4)) is \(\Delta w_t = \alpha\,\delta_t\, e_t\).
+These definitions specify the per-step update form of TD($\lambda$). Crucially, Sutton (1988) uses different update levels in Figures~3 and~4 (i.e., when $w$ is actually changed), and this can materially affect curve shapes and stability.
+
+\textbf{Update level and training paradigms (by figure).}
+\paragraph{Per-sequence update (Figure 4).}
+Figure~4 (ours) uses per-sequence updates as described in Eq.~(1). Specifically, \(w\) is held fixed within a sequence; \(\Delta w_t\) is accumulated over the sequence; and the weights are updated once at the end: \(w \leftarrow w + \sum_{t=1}^{m}\Delta w_t\).
+Under single presentation, we scan a \((\lambda,\alpha)\) grid, compute RMS after the 10 sequences in each set, and average over sets.
+
+\paragraph{Training-set-level update + repeated presentations (Figure 3).}
+Figure~3 (ours) differs in both training paradigm and update level. For a given training set (10 sequences), in each epoch we hold \(w\) fixed, compute the per-sequence accumulated increment \(\sum_t \Delta w_t\) for each sequence, and then update once using the total increment over the entire training set: \(w \leftarrow w + \sum_{\text{seq}\in \text{set}}\sum_{t\in \text{seq}}\Delta w_t\).
+The same set is repeated until convergence; with stable \(\alpha\), step size mainly affects speed, not the fixed point. We report RMS from converged weights, averaged over sets.
+
+\paragraph{Best-$\alpha$ extraction (Figure 5).}
+Figure 5 does not introduce a new training protocol. Instead, it uses the error surface \(E(\lambda,\alpha)\) from Figure 4 and extracts a performance boundary by taking the minimum over the discrete \(\alpha\) grid for each \(\lambda\): \(E_{\text{best}}(\lambda)=\min_{\alpha}E(\lambda,\alpha)\).
+This \(\min\) over noisy estimates can induce a small winner's-curse bias (\sectionref{sec:analysis}).
+
+\textbf{Implementation alignment notes.} To align with Sutton (1988), we use accumulating eligibility traces and handle terminal transitions via the boundary predictions \(P(A)=0\) and \(P(G)=1\), which matches \(P_{m+1}\) with the actual outcome \(z\). RMS is computed strictly over the nonterminal states \(B..F\). We also tested protocol variants (online updates, replacing traces) and found they can significantly reduce error; we therefore report them only as optional protocol-sensitivity ablations (space permitting), while the main results follow the original protocol.
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Figure 3: RMS at convergence vs $\lambda$}
+\noindent
+\begin{minipage}{0.49\linewidth}
+\centering
+\includegraphics[width=\linewidth]{../src/Figure_3/results/multi_seeds/figure3_mean_only}
+\end{minipage}\hfill
+\begin{minipage}{0.49\linewidth}
+\centering
+\includegraphics[width=\linewidth]{../sutton_picture/figure3}
+\end{minipage}
+
+Left: Figure~3 (ours). Right: Figure~3 (Sutton). RMS increases with \(\lambda\) and approaches Widrow--Hoff as \(\lambda\rightarrow 1\).
+
+\subsection{Figure 4: error vs $\alpha$ for selected $\lambda$}
+\noindent
+\begin{minipage}{0.49\linewidth}
+\centering
+\includegraphics[width=\linewidth]{../src/Figure_4/results/multi_seeds/figure4_mean_ylim}
+\end{minipage}\hfill
+\begin{minipage}{0.49\linewidth}
+\centering
+\includegraphics[width=\linewidth,trim=40 35 40 35,clip]{../sutton_picture/figure4}
+\end{minipage}
+
+Left: Figure~4 (ours). Right: Figure~4 (Sutton). Curves decrease then increase with \(\alpha\), with sharp high-\(\alpha\) variance.
+
+\subsection{Figure 5: best-$\alpha$ error vs $\lambda$}
+\noindent
+\begin{minipage}{0.49\linewidth}
+\centering
+\includegraphics[width=\linewidth]{../src/Figure_5/results/multi_seeds/figure5_rapid}
+\end{minipage}\hfill
+\begin{minipage}{0.49\linewidth}
+\centering
+\includegraphics[width=\linewidth]{../sutton_picture/figure5}
+\end{minipage}
+
+Left: Figure~5 (ours). Right: Figure~5 (Sutton). Figure~5 (ours) takes the best \(\alpha\) from Figure~4 (ours); performance is best at intermediate \(\lambda\) and worsens toward \(\lambda\rightarrow 1\).
+
+\FloatBarrier
+\section{Analysis \& Discussion}
+\label{sec:analysis}
+
+\textbf{Main takeaway and agreement.} Figures~3--5 (ours) reproduce Sutton (1988) Figure~3--5 (Sutton) qualitatively: RMS increases with \(\lambda\) in the convergence setting; Figure~4 curves decrease then blow up as \(\alpha\) grows; and Figure~5 is lowest at intermediate \(\lambda\) and rises toward \(\lambda\to 1\).
+
+\subsection{Differences from the paper and plausible explanations}
+We observe small numeric shifts and different variance patterns relative to the original figures; the most plausible causes are:
+\paragraph{(A) Unrecoverable finite training sets (high confidence).} Sutton's specific 100 training sets (10 sequences each) are not available, so our curves cannot match that exact finite sample; multi-seed averaging quantifies variability but cannot reproduce one particular 1988 draw.
+\paragraph{(B) PRNG/environment differences (medium--high).} Different PRNGs produce different rare long episodes; because episode lengths are heavy-tailed, a few extremes can noticeably shift means and inflate bands.
+\paragraph{(C) Figure 4 instability from long episodes (strong).} With per-sequence updates, long walks accumulate larger increments at high \(\alpha\), causing spikes and rapidly widening variance; this explains much of the high-\(\alpha\) mismatch without invoking protocol errors.
+\paragraph{(D) Best-\(\alpha\) selection bias (moderate).} Figure~5 takes \(\min_{\alpha}\) over noisy estimates, which biases errors downward (winner's curse) and can make multi-seed-derived curves look slightly smoother/optimistic.
+\paragraph{(E) Numerical safeguards for Figure 3 (moderate).} Convergence runs can oscillate/diverge for some \((\lambda,\alpha)\); stability checks and backoff reduce numerical artifacts without changing the evaluation definition.
+
+\section{Pitfalls \& Solutions}
+\label{sec:pitfalls}
+
+Key pitfalls and fixes (details in experiment records/README).
+
+\paragraph{Pitfall 1: ``Too-good'' protocol variants}
+\textbf{Issue.} Variants (online updates / replacing traces) can yield lower RMS than the paper's protocol. \textbf{Fix.} We kept accumulating traces + per-sequence updates for the main results and treated variants only as optional ablations.
+
+\paragraph{Pitfall 2: Mixing update levels (Figure 3 vs Figure 4)}
+\textbf{Issue.} Mixing update levels across figures changes curve shapes. \textbf{Fix.} We implemented two distinct loops: Figure~3 uses repeated presentations with training-set-level updates; Figure~4 uses single presentation with per-sequence updates.
+
+\paragraph{Pitfall 3: Larger \texttt{n\_sets} can look worse}
+\textbf{Issue.} Larger \texttt{n\_sets} increases the chance of extreme long episodes dominating per-sequence updates at high \(\alpha\). \textbf{Fix.} We used the paper's \texttt{n\_sets=100} and relied on multi-seed means/bands to show variability.
+
+\paragraph{Pitfall 4: Negative plotted lower bands}
+\textbf{Issue.} The plotted lower band \(\text{mean}-\text{std}\) can be negative although RMS is nonnegative. \textbf{Fix.} We clip the lower band at 0 for visualization.
+
+\paragraph{Pitfall 5: Figure 3 instability/overflow}
+\textbf{Issue.} Batch-to-convergence runs can oscillate or diverge for some \(\lambda,\alpha\), causing slow runs or overflow. \textbf{Fix.} We added early divergence/oscillation detection with step-size backoff to ensure convergence before evaluation.
+
+\section{Conclusion}
+\label{sec:conclusion}
+\textbf{Summary.} We replicated Sutton (1988) Figures~3--5 under protocol-aligned TD($\lambda$) and reproduced the main qualitative trends. \textbf{Takeaway.} Quantitative shifts are explained by unrecoverable finite samples/seeds, heavy-tailed episodes, and best-\(\alpha\) selection effects; multi-seed summaries provide interpretable uncertainty for replication.
+
+\begin{thebibliography}{9}
+\bibitem[Sutton(1988)]{Sut88}
+Richard S. Sutton.
+\newblock Learning to Predict by the Methods of Temporal Differences.
+\newblock \emph{Machine Learning}, 3:9--44, 1988.
+
+\bibitem[Sutton and Barto(2020)]{SB20}
+Richard S. Sutton and Andrew G. Barto.
+\newblock \emph{Reinforcement Learning: An Introduction}.
+\newblock MIT Press, 2nd edition, 2020.
+\end{thebibliography}
+
+\end{document}

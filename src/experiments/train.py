@@ -66,8 +66,11 @@ def run_training(
     # Stop strategy:
     # - Train until n_episodes, unless the 100-episode running average first crosses 200.
     # - After first crossing, continue for `post_solve_buffer` more episodes.
-    # - Save the best checkpoint by highest running average within the whole run.
+    # - Save checkpoint either at stop ("solve") or by best Avg(100) ("best").
     post_solve_buffer = int(cfg.get("training", {}).get("post_solve_buffer", 200))
+    save_mode = str(cfg.get("training", {}).get("save_mode", "best")).strip().lower()
+    if save_mode not in ("solve", "best"):
+        raise ValueError(f"training.save_mode must be 'solve' or 'best', got {save_mode!r}")
     solved_at: int | None = None
     planned_stop_at: int | None = None
 
@@ -94,9 +97,11 @@ def run_training(
         scores_window.append(total_reward)
         avg = float(np.mean(scores_window)) if scores_window else 0.0
 
-        if avg > best_avg and episode >= 100:
+        if save_mode == "best" and avg > best_avg and episode >= 100:
             best_avg = avg
-            best_state_dict = {k: v.detach().cpu().clone() for k, v in agent.qnetwork_local.state_dict().items()}
+            best_state_dict = {
+                k: v.detach().cpu().clone() for k, v in agent.qnetwork_local.state_dict().items()
+            }
 
         if not quiet:
             print(
@@ -117,13 +122,17 @@ def run_training(
 
         if planned_stop_at is not None and episode >= planned_stop_at:
             if not quiet:
-                print(f"\n⏹ 达到 post_solve_buffer 终止点：Episode {episode}（best Avg(100)={best_avg:.2f}）")
+                if save_mode == "best":
+                    extra = f"best Avg(100)={best_avg:.2f}"
+                else:
+                    extra = "save_mode=solve"
+                print(f"\n⏹ 达到 post_solve_buffer 终止点：Episode {episode}（{extra}）")
             break
 
     env.close()
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    # Save best weights if available; otherwise fall back to current.
-    if best_state_dict is not None:
+    # Save policy according to save_mode.
+    if save_mode == "best" and best_state_dict is not None:
         agent.qnetwork_local.load_state_dict(best_state_dict)
         agent.qnetwork_target.load_state_dict(best_state_dict)
     agent.save(str(out_path))

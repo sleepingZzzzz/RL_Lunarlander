@@ -18,10 +18,15 @@ training:
   update_every: 4
   n_episodes: 1000
   max_t: 1000
-  # New training stop rule:
-  # once Avg(100) >= 200 first happens, keep training for this many more episodes
-  # and save the best checkpoint (by highest Avg(100)) within that period.
-  post_solve_buffer: 200
+  # Stop/saving rule:
+  # - post_solve_buffer: once Avg(100) >= 200 first happens, keep training for this many more episodes.
+  # - save_mode:
+  #   - "solve": save the checkpoint at the stop point (classic baseline behaviour).
+  #   - "best": save the checkpoint with the best Avg(100) observed during training (more robust).
+  # Buffer ablation: after first Avg(100)>=200, train this many more episodes, then stop.
+  # save_mode "best" keeps the checkpoint with highest Avg(100) seen so far (including buffer window).
+  post_solve_buffer: 100
+  save_mode: "best"
 
 paths:
   results: "results"
