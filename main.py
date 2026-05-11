@@ -89,6 +89,36 @@ def _write_json(path: Path, payload: dict) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def _build_seedcmp_summary(
+    cfg: dict,
+    runs: list[dict],
+    *,
+    seeds: list[int],
+    seed_episode_budget: dict | None = None,
+) -> dict:
+    means = [r["test"]["mean"] for r in runs]
+    summary = {
+        "mode": "seedcmp",
+        "config": {
+            "lr": cfg["training"]["lr"],
+            "gamma": cfg["training"]["gamma"],
+            "batch_size": cfg["training"]["batch_size"],
+        },
+        "requested_seeds": [int(s) for s in seeds],
+        "completed_seeds": [int(r["seed"]) for r in runs],
+        "completed_count": len(runs),
+        "requested_count": len(seeds),
+        "is_partial": len(runs) < len(seeds),
+        "per_seed": runs,
+        "mean_of_means": float(np.mean(means)) if means else float("nan"),
+        "std_of_means": float(np.std(means)) if means else float("nan"),
+    }
+    if seed_episode_budget is not None:
+        summary["seed_episode_budget"] = {int(k): int(v) for k, v in seed_episode_budget.items()}
+        summary["fixed_episode_budget"] = True
+    return summary
+
+
 def _make_run_dir(results_root: Path, mode: str) -> Path:
     """
     Create an output directory for this run.
@@ -236,11 +266,22 @@ def main() -> None:
         print("配置对比：5 seeds + 同一 config（训练 + 测试）")
         print("=" * 60)
         comp = cfg.get("comparisons", {}) or {}
-        seeds = comp.get("seeds") or []
+        seeds = [int(s) for s in (comp.get("seeds") or [])]
         if not seeds:
             raise ValueError("comparisons.seeds is missing in config.yaml")
 
         n_ep_override = comp.get("n_episodes", None)
+        seed_episode_budget = comp.get("seed_episode_budget")
+
+        def _episode_cap_for_seed(budget: dict, s: int) -> int:
+            if s in budget:
+                return int(budget[s])
+            if str(s) in budget:
+                return int(budget[str(s)])
+            raise KeyError(
+                f"comparisons.seed_episode_budget missing entry for seed {s}; "
+                f"keys={list(budget.keys())!r}"
+            )
 
         runs = []
         for seed in seeds:
@@ -249,7 +290,13 @@ def main() -> None:
             cfg_run["seed"] = seed_i
             cfg_run["evaluation"] = dict(cfg_run["evaluation"])
             cfg_run["evaluation"]["test_seed"] = seed_i
-            if n_ep_override is not None:
+            if seed_episode_budget is not None:
+                if not isinstance(seed_episode_budget, dict) or not seed_episode_budget:
+                    raise ValueError("comparisons.seed_episode_budget must be a non-empty mapping")
+                cfg_run["training"] = dict(cfg_run["training"])
+                cfg_run["training"]["n_episodes"] = _episode_cap_for_seed(seed_episode_budget, seed_i)
+                cfg_run["training"]["fixed_episode_budget"] = True
+            elif n_ep_override is not None:
                 cfg_run["training"] = dict(cfg_run["training"])
                 cfg_run["training"]["n_episodes"] = int(n_ep_override)
 
@@ -267,16 +314,25 @@ def main() -> None:
                     "checkpoint": str(ckpt),
                 }
             )
+            _write_json(
+                run_dir / "seedcmp_summary.json",
+                _build_seedcmp_summary(
+                    cfg,
+                    runs,
+                    seeds=seeds,
+                    seed_episode_budget=seed_episode_budget,
+                ),
+            )
 
-        means = [r["test"]["mean"] for r in runs]
-        summary = {
-            "mode": "seedcmp",
-            "config": {"lr": cfg["training"]["lr"], "gamma": cfg["training"]["gamma"], "batch_size": cfg["training"]["batch_size"]},
-            "per_seed": runs,
-            "mean_of_means": float(np.mean(means)) if means else float("nan"),
-            "std_of_means": float(np.std(means)) if means else float("nan"),
-        }
-        _write_json(run_dir / "seedcmp_summary.json", summary)
+        _write_json(
+            run_dir / "seedcmp_summary.json",
+            _build_seedcmp_summary(
+                cfg,
+                runs,
+                seeds=seeds,
+                seed_episode_budget=seed_episode_budget,
+            ),
+        )
         print("\n全部完成！结果已保存至:", run_dir.resolve())
         return
 

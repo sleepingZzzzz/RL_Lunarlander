@@ -18,14 +18,29 @@ training:
   update_every: 4
   n_episodes: 1000
   max_t: 1000
-  # Stop/saving rule:
-  # - post_solve_buffer: once Avg(100) >= 200 first happens, keep training for this many more episodes.
-  # - save_mode:
-  #   - "solve": save the checkpoint at the stop point (classic baseline behaviour).
-  #   - "best": save the checkpoint with the best Avg(100) observed during training (more robust).
-  # Buffer ablation: after first Avg(100)>=200, train this many more episodes, then stop.
-  # save_mode "best" keeps the checkpoint with highest Avg(100) seen so far (including buffer window).
-  post_solve_buffer: 100
+  # TD loss: "smooth_l1" (Huber / PyTorch SmoothL1Loss) or "mse".
+  loss: "smooth_l1"
+  # Max grad norm for local Q-network; 0 disables clipping.
+  grad_clip_norm: 5.0
+  # Early stop / best_ckpt depend on a short moving average plus patience:
+  # - early_stop_metric: "explore" = TrainAvg(window) on ε-greedy returns.
+  #                      "greedy" = every N episodes run a small greedy-eval batch and track GreedyAvg(window).
+  # - monitor_window: rolling window size used for both best-checkpoint selection and early stop.
+  # - early_stop_threshold: enter patience mode after Avg(window) first reaches this score.
+  # - early_stop_patience: stop after this many episodes without improving Avg(window) by `early_stop_min_delta`.
+  # - greedy_eval_every / greedy_eval_episodes_*: evaluate every N train episodes; use K=1 early, then K=3
+  #   once a short greedy average (default GreedyAvg20) reaches the upgrade threshold.
+  # - save_mode: "solve" = save at stop; "best" = save checkpoint when monitor avg was highest so far.
+  early_stop_metric: "greedy"
+  monitor_window: 20
+  early_stop_threshold: 200.0
+  early_stop_patience: 80
+  early_stop_min_delta: 3.0
+  greedy_eval_every: 10
+  greedy_eval_upgrade_window: 10
+  greedy_eval_upgrade_threshold: 150.0
+  greedy_eval_episodes_early: 1
+  greedy_eval_episodes_late: 3
   save_mode: "best"
 
 paths:
@@ -60,6 +75,10 @@ hyperparameter_sweep:
 comparisons:
   # Override training episodes for comparisons if you want (null = use training.n_episodes).
   n_episodes: null
+
+  # seedcmp only: optional per-seed fixed training episode cap.
+  # Leave null for normal early-stop + buffer behavior.
+  seed_episode_budget: null
 
   # Used by seedcmp. Feel free to change.
   seeds: [42, 43, 44, 45, 46]

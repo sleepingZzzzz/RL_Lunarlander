@@ -90,6 +90,15 @@ class DQNAgent:
         self.t_step = 0
         self.epsilon = float(hp["eps_start"])
 
+        loss_name = str(hp.get("loss", "mse")).strip().lower()
+        if loss_name in ("smooth_l1", "huber"):
+            self.criterion: nn.Module = nn.SmoothL1Loss()
+        elif loss_name == "mse":
+            self.criterion = nn.MSELoss()
+        else:
+            raise ValueError(f"training.loss must be 'mse', 'smooth_l1', or 'huber', got {loss_name!r}")
+        self.grad_clip_norm = float(hp.get("grad_clip_norm", 0.0))
+
     def step(self, state: np.ndarray, action: int, reward: float, next_state: np.ndarray, done: bool) -> None:
         self.memory.add(state, action, reward, next_state, done)
         self.t_step = (self.t_step + 1) % int(self.hp["update_every"])
@@ -121,9 +130,11 @@ class DQNAgent:
         q_targets = rewards + float(self.hp["gamma"]) * q_targets_next * (1.0 - dones)
         q_expected = self.qnetwork_local(states).gather(1, actions)
 
-        loss = nn.MSELoss()(q_expected, q_targets)
+        loss = self.criterion(q_expected, q_targets)
         self.optimizer.zero_grad()
         loss.backward()
+        if self.grad_clip_norm > 0.0:
+            torch.nn.utils.clip_grad_norm_(self.qnetwork_local.parameters(), max_norm=self.grad_clip_norm)
         self.optimizer.step()
 
         tau = float(self.hp["tau"])

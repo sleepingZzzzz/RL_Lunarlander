@@ -1,6 +1,6 @@
 # Project 2 — Lunar Lander (refactored DQN)
 
-This folder contains the **refactored** pipeline under `src/`. The teammate baseline lives in `baseline/` for reference only.
+This folder contains the **refactored** pipeline under `src/`. The **`baseline/`** tree is a **frozen reference snapshot** (refactored layout + old configs): do **not** change it when iterating. All new structure, training policy, and experiments are developed in the **root project** (`main.py`, `config.yaml`, `src/`) **relative to** that baseline.
 
 ## Layout
 
@@ -9,7 +9,7 @@ This folder contains the **refactored** pipeline under `src/`. The teammate base
 - `src/core/` — `LunarLander` factory + `QNetwork`, `ReplayBuffer`, `DQNAgent`
 - `src/plots/` — plotting utilities (style, smoothing, save)
 - `src/experiments/` — train / evaluate / hyperparameter sweep / report figures
-- `baseline/` — original single-file implementation (not imported by `src`)
+- `baseline/` — **read-only reference** (not imported by `src/`); compare against it in reports but edit only the root project
 
 ## Setup
 
@@ -97,3 +97,5 @@ Weights are written under `<run>/checkpoints/` (default filename from `config.ya
 - Default `env_id` is `LunarLander-v3` (required by current Gymnasium; PDF text may still say v2 — note this in your report).
 - Default `device` in `config.yaml` is `cuda:0` (first GPU). Previously `auto` picked CPU when `torch.cuda.is_available()` was false (e.g. CPU-only PyTorch or missing drivers). Use `device: cpu` or `--device cpu` if no GPU; use `auto` to prefer GPU when available without hard-coding an index.
 - Solved criterion (per assignment): average score ≥ 200 over 100 consecutive episodes (evaluation uses `evaluation.n_episodes`).
+- Training early-stop / `save_mode=best` use a rolling monitor controlled by `training.early_stop_metric`: **`explore`** = `TrainAvg(window)` on ε-greedy returns; **`greedy`** = every `greedy_eval_every` training episodes, run a small greedy-eval batch and track `GreedyAvg(window)`. The default schedule uses `K=1` early, then switches to `K=3` once a short greedy average reaches the upgrade threshold. Early stopping uses `monitor_window`, `early_stop_threshold`, `early_stop_patience`, and `early_stop_min_delta` instead of a fixed post-solve buffer.
+- TD loss: `training.loss` is `smooth_l1` (Huber) or `mse`. Optional `training.grad_clip_norm` (>0) applies `clip_grad_norm_` on the local Q-network after each backward.
