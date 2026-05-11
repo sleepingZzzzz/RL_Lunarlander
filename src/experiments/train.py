@@ -65,6 +65,14 @@ def build_agent_hyperparams(cfg: dict[str, Any], overrides: dict[str, Any] | Non
         "device": cfg.get("device", "cuda:0"),
         "loss": str(t.get("loss", "mse")),
         "grad_clip_norm": float(t.get("grad_clip_norm", 0.0)),
+        "dueling": bool(t.get("dueling", False)),
+        "prioritized_replay": bool(t.get("prioritized_replay", False)),
+        "per_alpha": float(t.get("per_alpha", 0.6)),
+        "per_beta_start": float(t.get("per_beta_start", 0.4)),
+        "per_beta_frames": int(t.get("per_beta_frames", 100_000)),
+        "per_priority_eps": float(t.get("per_priority_eps", 1.0e-5)),
+        "use_n_step": bool(t.get("use_n_step", False)),
+        "n_step": int(t.get("n_step", 3)),
     }
     if overrides:
         hp.update(overrides)

@@ -11,7 +11,7 @@ import torch.nn as nn
 import torch.optim as optim
 
 from .q_network import QNetwork
-from .replay_buffer import ReplayBuffer
+from .replay_buffer import ReplayBatch, ReplayBuffer
 
 
 def resolve_torch_device(device_cfg: Any) -> torch.device:
@@ -81,20 +81,35 @@ class DQNAgent:
         np.random.seed(seed)
         torch.manual_seed(seed)
 
-        self.qnetwork_local = QNetwork(state_size, action_size, seed).to(self.device)
-        self.qnetwork_target = QNetwork(state_size, action_size, seed).to(self.device)
+        dueling = bool(hp.get("dueling", False))
+        self.qnetwork_local = QNetwork(state_size, action_size, seed, dueling=dueling).to(self.device)
+        self.qnetwork_target = QNetwork(state_size, action_size, seed, dueling=dueling).to(self.device)
         self.qnetwork_target.load_state_dict(self.qnetwork_local.state_dict())
 
         self.optimizer = optim.Adam(self.qnetwork_local.parameters(), lr=float(hp["lr"]))
-        self.memory = ReplayBuffer(int(hp["buffer_size"]), int(hp["batch_size"]), self.device)
+        self.memory = ReplayBuffer(
+            int(hp["buffer_size"]),
+            int(hp["batch_size"]),
+            self.device,
+            prioritized=bool(hp.get("prioritized_replay", False)),
+            alpha=float(hp.get("per_alpha", 0.6)),
+            beta_start=float(hp.get("per_beta_start", 0.4)),
+            beta_frames=int(hp.get("per_beta_frames", 100_000)),
+            priority_eps=float(hp.get("per_priority_eps", 1.0e-5)),
+            use_n_step=bool(hp.get("use_n_step", False)),
+            n_step=int(hp.get("n_step", 3)),
+            gamma=float(hp["gamma"]),
+        )
         self.t_step = 0
         self.epsilon = float(hp["eps_start"])
+        self.use_n_step = bool(hp.get("use_n_step", False))
+        self.n_step = max(int(hp.get("n_step", 3)), 1)
 
         loss_name = str(hp.get("loss", "mse")).strip().lower()
         if loss_name in ("smooth_l1", "huber"):
-            self.criterion: nn.Module = nn.SmoothL1Loss()
+            self.criterion: nn.Module = nn.SmoothL1Loss(reduction="none")
         elif loss_name == "mse":
-            self.criterion = nn.MSELoss()
+            self.criterion = nn.MSELoss(reduction="none")
         else:
             raise ValueError(f"training.loss must be 'mse', 'smooth_l1', or 'huber', got {loss_name!r}")
         self.grad_clip_norm = float(hp.get("grad_clip_norm", 0.0))
@@ -121,21 +136,30 @@ class DQNAgent:
 
     def _learn(
         self,
-        experiences: tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor],
+        experiences: ReplayBatch,
     ) -> None:
-        states, actions, rewards, next_states, dones = experiences
+        states = experiences.states
+        actions = experiences.actions
+        rewards = experiences.rewards
+        next_states = experiences.next_states
+        dones = experiences.dones
+        weights = experiences.weights
 
         next_actions = self.qnetwork_local(next_states).argmax(dim=1, keepdim=True)
         q_targets_next = self.qnetwork_target(next_states).gather(1, next_actions).detach()
-        q_targets = rewards + float(self.hp["gamma"]) * q_targets_next * (1.0 - dones)
+        gamma_power = float(self.hp["gamma"]) ** (self.n_step if self.use_n_step else 1)
+        q_targets = rewards + gamma_power * q_targets_next * (1.0 - dones)
         q_expected = self.qnetwork_local(states).gather(1, actions)
 
-        loss = self.criterion(q_expected, q_targets)
+        td_errors = q_expected - q_targets
+        per_sample_loss = self.criterion(q_expected, q_targets)
+        loss = (weights * per_sample_loss).mean()
         self.optimizer.zero_grad()
         loss.backward()
         if self.grad_clip_norm > 0.0:
             torch.nn.utils.clip_grad_norm_(self.qnetwork_local.parameters(), max_norm=self.grad_clip_norm)
         self.optimizer.step()
+        self.memory.update_priorities(experiences.indices, td_errors)
 
         tau = float(self.hp["tau"])
         for target_param, local_param in zip(

@@ -18,10 +18,21 @@ training:
   update_every: 4
   n_episodes: 1000
   max_t: 1000
+  # Network head: false = standard Q head, true = Dueling DQN (value + advantage streams).
+  dueling: false
   # TD loss: "smooth_l1" (Huber / PyTorch SmoothL1Loss) or "mse".
   loss: "smooth_l1"
   # Max grad norm for local Q-network; 0 disables clipping.
   grad_clip_norm: 5.0
+  # Replay sampling: false = uniform replay, true = Prioritized Experience Replay (PER).
+  prioritized_replay: false
+  per_alpha: 0.6
+  per_beta_start: 0.4
+  per_beta_frames: 50000
+  per_priority_eps: 1.0e-5
+  # Multi-step target: false = standard 1-step TD, true = N-step return with the horizon below.
+  use_n_step: false
+  n_step: 3
   # Early stop / best_ckpt depend on a short moving average plus patience:
   # - early_stop_metric: "explore" = TrainAvg(window) on ε-greedy returns.
   #                      "greedy" = every N episodes run a small greedy-eval batch and track GreedyAvg(window).
