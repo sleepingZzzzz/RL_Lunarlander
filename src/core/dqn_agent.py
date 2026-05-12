@@ -12,6 +12,7 @@ import torch.optim as optim
 
 from .q_network import QNetwork
 from .replay_buffer import ReplayBatch, ReplayBuffer
+from ..utils.paths import project_relpath
 
 
 def resolve_torch_device(device_cfg: Any) -> torch.device:
@@ -171,13 +172,26 @@ class DQNAgent:
 
     def save(self, path: str) -> None:
         torch.save(self.qnetwork_local.state_dict(), path)
-        print(f"模型已保存至 {path}")
+        print(f"模型已保存至 {project_relpath(path)}")
 
     def load(self, path: str) -> None:
         try:
             state = torch.load(path, map_location=self.device, weights_only=True)
         except TypeError:
             state = torch.load(path, map_location=self.device)
+        if isinstance(state, dict) and "state_dict" in state and isinstance(state["state_dict"], dict):
+            state = state["state_dict"]
+        if isinstance(state, dict) and any(str(k).startswith("net.") for k in state):
+            # Backward compatibility for checkpoints saved before QNetwork was split
+            # into feature/q_head or feature/value_head/advantage_head modules.
+            state = {
+                "feature.0.weight": state["net.0.weight"],
+                "feature.0.bias": state["net.0.bias"],
+                "feature.2.weight": state["net.2.weight"],
+                "feature.2.bias": state["net.2.bias"],
+                "q_head.weight": state["net.4.weight"],
+                "q_head.bias": state["net.4.bias"],
+            }
         self.qnetwork_local.load_state_dict(state)
         self.qnetwork_target.load_state_dict(state)
-        print(f"模型已从 {path} 加载")
+        print(f"模型已从 {project_relpath(path)} 加载")

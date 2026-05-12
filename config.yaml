@@ -63,6 +63,16 @@ evaluation:
   n_episodes: 100
   test_seed: 42
 
+visualization:
+  # Short qualitative rollout for presentation / submission demo.
+  n_episodes: 10
+  seed: 42
+  render_mode: "human"
+  save_video: true
+  video_filename: "visualization_rollout.mp4"
+  video_fps: 30
+  episode_pause_frames: 12
+
 hyperparameter_sweep:
   n_episodes: 500
   # Report-style sweep: for each 3-value block, the second-largest value is treated as

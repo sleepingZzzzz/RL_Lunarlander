@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .train import run_training
+from ..utils.paths import project_path
 
 
 def _safe_label_for_filename(label: str) -> str:
@@ -69,7 +70,7 @@ def run_hyperparameter_sweep(cfg: dict[str, Any], *, checkpoint_dir: Path | None
     """
     sweep_cfg = cfg["hyperparameter_sweep"]
     n_episodes = int(sweep_cfg["n_episodes"])
-    ckpt_root = checkpoint_dir or Path(cfg["paths"]["checkpoints"])
+    ckpt_root = project_path(checkpoint_dir) if checkpoint_dir is not None else project_path(cfg["paths"]["checkpoints"])
     ckpt_root.mkdir(parents=True, exist_ok=True)
 
     blocks: list[dict[str, Any]] = []

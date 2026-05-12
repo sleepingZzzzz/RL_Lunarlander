@@ -11,6 +11,7 @@ import numpy as np
 
 from ..core.dqn_agent import DQNAgent
 from ..core.lunar_lander import make_env
+from ..utils.paths import project_path
 
 
 def _run_greedy_episode(agent: DQNAgent, env: gym.Env, *, reset_seed: int, max_t: int) -> float:
@@ -140,7 +141,11 @@ def run_training(
         raise ValueError("training.greedy_eval_episodes_early/late must be positive integers")
     greedy_eval_upgrade_threshold = float(cfg.get("training", {}).get("greedy_eval_upgrade_threshold", 150.0))
 
-    out_path = Path(save_path) if save_path is not None else Path(cfg["paths"]["checkpoints"]) / str(cfg["paths"]["model_filename"])
+    out_path = (
+        project_path(save_path)
+        if save_path is not None
+        else project_path(Path(cfg["paths"]["checkpoints"]) / str(cfg["paths"]["model_filename"]))
+    )
 
     if not quiet:
         print(

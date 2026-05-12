@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from src.experiments.evaluate import load_agent_for_eval, run_evaluation
+from src.experiments.evaluate import load_agent_for_eval, run_evaluation, run_visualization
 from src.experiments.hyperparam import run_hyperparameter_sweep
 from src.experiments.report_figures import (
     plot_hyperparameter_results,
@@ -33,6 +33,7 @@ from src.experiments.report_figures import (
     plot_training_rewards,
 )
 from src.experiments.train import run_training
+from src.utils.paths import project_path, project_relpath
 
 
 def _configure_stdio() -> None:
@@ -59,10 +60,6 @@ def load_config(path: Path) -> dict:
 
 def resolve_cfg_paths(cfg: dict, root: Path) -> dict:
     cfg = deepcopy(cfg)
-    paths = dict(cfg["paths"])
-    paths["results"] = str((root / paths["results"]).resolve())
-    paths["checkpoints"] = str((root / paths["checkpoints"]).resolve())
-    cfg["paths"] = paths
     return cfg
 
 
@@ -85,6 +82,14 @@ def merge_cli_overrides(cfg: dict, args: argparse.Namespace) -> dict:
         cfg["seed"] = int(args.seed)
     if args.device is not None:
         cfg["device"] = str(args.device)
+
+    vis = dict(cfg.get("visualization", {}) or {})
+    if args.vis_episodes is not None:
+        vis["n_episodes"] = int(args.vis_episodes)
+    if args.render_mode is not None:
+        vis["render_mode"] = str(args.render_mode)
+    if vis:
+        cfg["visualization"] = vis
     return cfg
 
 
@@ -145,18 +150,23 @@ def _make_run_dir(results_root: Path, mode: str) -> Path:
     return run_dir
 
 
+def _rel(path: str | Path) -> str:
+    return project_relpath(path)
+
+
 def main() -> None:
     _configure_stdio()
     parser = argparse.ArgumentParser(description="DQN Lunar Lander (refactored)")
     parser.add_argument("--config", type=Path, default=ROOT / "config.yaml", help="Path to YAML config")
     parser.add_argument(
         "--mode",
-        choices=["quick", "structcmp", "seedcmp", "train", "test", "sweep", "full"],
+        choices=["quick", "structcmp", "seedcmp", "train", "test", "visualize", "sweep", "full"],
         default="full",
         help=(
             "quick: 1 seed + 1 config (train+test, fast iteration); "
             "structcmp: 1 seed + 3 configs (compare agent structure); "
             "seedcmp: 5 seeds + same config (compare config changes); "
+            "visualize: short rendered greedy rollout; "
             "train/test/sweep/full are legacy pipeline modes"
         ),
     )
@@ -177,6 +187,13 @@ def main() -> None:
     parser.add_argument("--batch_size", type=int, default=None, help="Override training.batch_size")
     parser.add_argument("--env_id", type=str, default=None, help="Override env_id (e.g. LunarLander-v3)")
     parser.add_argument("--seed", type=int, default=None, help="Override global seed")
+    parser.add_argument("--vis_episodes", type=int, default=None, help="Override visualization.n_episodes")
+    parser.add_argument(
+        "--render_mode",
+        type=str,
+        default=None,
+        help="Override visualization.render_mode (e.g. human, rgb_array)",
+    )
     parser.add_argument(
         "--device",
         type=str,
@@ -193,8 +210,8 @@ def main() -> None:
     cfg = resolve_cfg_paths(load_config(args.config), ROOT)
     cfg = merge_cli_overrides(cfg, args)
 
-    results_root = Path(cfg["paths"]["results"])
-    ckpt_root = Path(cfg["paths"]["checkpoints"])
+    results_root = project_path(cfg["paths"]["results"])
+    ckpt_root = project_path(cfg["paths"]["checkpoints"])
     results_root.mkdir(parents=True, exist_ok=True)
     ckpt_root.mkdir(parents=True, exist_ok=True)
 
@@ -214,10 +231,10 @@ def main() -> None:
         ckpt_path = ckpt_dir / str(cfg["paths"]["model_filename"])
         if args.checkpoint is not None:
             # Allow explicit override even in training modes.
-            ckpt_path = Path(args.checkpoint)
+            ckpt_path = project_path(args.checkpoint)
     else:
         ckpt_dir = ckpt_root
-        ckpt_path = Path(args.checkpoint) if args.checkpoint is not None else default_ckpt
+        ckpt_path = project_path(args.checkpoint) if args.checkpoint is not None else default_ckpt
 
     agent = None
     train_scores: list[float] | None = None
@@ -233,7 +250,7 @@ def main() -> None:
         plot_test_rewards(test_scores, run_results_dir / "test_rewards.png")
         summary = {"mode": "quick", "train": {"episodes": len(train_scores)}, "test": _stats(test_scores)}
         _write_json(run_dir / "quick_summary.json", summary)
-        print("\n全部完成！结果已保存至:", run_dir.resolve())
+        print("\n全部完成！结果已保存至:", _rel(run_dir))
         return
 
     if args.mode == "structcmp":
@@ -276,13 +293,13 @@ def main() -> None:
                     "config": {"lr": cfg_run["training"]["lr"], "gamma": cfg_run["training"]["gamma"], "batch_size": cfg_run["training"]["batch_size"]},
                     "train_episodes": len(train_i),
                     "test": _stats(test_i),
-                    "checkpoint": str(ckpt),
+                    "checkpoint": _rel(ckpt),
                 }
             )
 
         summary = {"mode": "structcmp", "seed": base_seed, "runs": runs}
         _write_json(run_dir / "structcmp_summary.json", summary)
-        print("\n全部完成！结果已保存至:", run_dir.resolve())
+        print("\n全部完成！结果已保存至:", _rel(run_dir))
         return
 
     if args.mode == "seedcmp":
@@ -335,7 +352,7 @@ def main() -> None:
                     "seed": seed_i,
                     "train_episodes": len(train_i),
                     "test": _stats(test_i),
-                    "checkpoint": str(ckpt),
+                    "checkpoint": _rel(ckpt),
                 }
             )
             _write_json(
@@ -357,7 +374,7 @@ def main() -> None:
                 seed_episode_budget=seed_episode_budget,
             ),
         )
-        print("\n全部完成！结果已保存至:", run_dir.resolve())
+        print("\n全部完成！结果已保存至:", _rel(run_dir))
         return
 
     if args.mode == "sweep":
@@ -366,7 +383,31 @@ def main() -> None:
         print("=" * 60)
         exp_results = run_hyperparameter_sweep(cfg, checkpoint_dir=ckpt_dir)
         plot_hyperparameter_results(exp_results, run_results_dir / "hyperparameter_results.png")
-        print("\n全部完成！结果已保存至:", run_dir.resolve())
+        print("\n全部完成！结果已保存至:", _rel(run_dir))
+        return
+
+    if args.mode == "visualize":
+        print("=" * 60)
+        print("可视化展示：greedy policy rollout")
+        print("=" * 60)
+        agent = load_agent_for_eval(cfg, ckpt_path)
+        vis_scores, video_path = run_visualization(
+            agent,
+            cfg,
+            quiet=False,
+            video_path=run_results_dir / str(cfg.get("visualization", {}).get("video_filename", "visualization_rollout.mp4")),
+        )
+        summary = {
+            "mode": "visualize",
+            "checkpoint": _rel(ckpt_path),
+            "episodes": len(vis_scores),
+            "scores": vis_scores,
+            "stats": _stats(vis_scores),
+        }
+        if video_path is not None:
+            summary["video_path"] = _rel(video_path)
+        _write_json(run_dir / "visualize_summary.json", summary)
+        print("\n全部完成！结果已保存至:", _rel(run_dir))
         return
 
     if args.mode in ("train", "full"):
@@ -394,7 +435,7 @@ def main() -> None:
         exp_results = run_hyperparameter_sweep(cfg, checkpoint_dir=ckpt_dir)
         plot_hyperparameter_results(exp_results, run_results_dir / "hyperparameter_results.png")
 
-    print("\n全部完成！结果已保存至:", run_dir.resolve())
+    print("\n全部完成！结果已保存至:", _rel(run_dir))
 
 
 if __name__ == "__main__":

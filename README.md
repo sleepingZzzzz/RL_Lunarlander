@@ -67,6 +67,14 @@ Test only (loads checkpoint from `config.yaml` paths unless `--checkpoint` is se
 python main.py --mode test --checkpoint checkpoints/dqn_lunar_lander.pth
 ```
 
+Visualize a trained policy with live rendering and automatic mp4 export:
+
+```bash
+python main.py --mode visualize --checkpoint results/runs/<your_run>/checkpoints/seedcmp_seed42.pth
+```
+
+By default, `visualize` runs 10 greedy episodes, opens the Box2D window with `render_mode: human`, and also saves one concatenated mp4 containing all displayed episodes.
+
 Skip the long hyperparameter sweep:
 
 ```bash
@@ -83,12 +91,14 @@ python main.py --mode train --env_id LunarLander-v3 --lr 5e-4 --episodes 500
 
 Each run writes outputs into a new timestamped folder under `results/runs/`.
 You can rename the run folder afterwards to label good experiments.
+Project configs and CLI examples use **relative paths** (for example `results/...` or `checkpoints/...`) rather than machine-specific absolute paths, so the same commands work after moving the repo to another machine.
 
 Figures are written under `<run>/results/`:
 
 - `training_rewards.png`
 - `test_rewards.png`
 - `hyperparameter_results.png` (full mode unless `--no_hyperexp`)
+- `visualization_rollout.mp4` (`--mode visualize`, default filename controlled by `visualization.video_filename`)
 
 Weights are written under `<run>/checkpoints/` (default filename from `config.yaml`).
 
@@ -102,3 +112,4 @@ Weights are written under `<run>/checkpoints/` (default filename from `config.ya
 - `training.prioritized_replay` toggles PER. When enabled, replay samples with larger TD error are drawn more often, and importance-sampling weights (`per_beta_start` → `1.0` over `per_beta_frames`) correct the loss to reduce sampling bias. `per_alpha` controls how strongly priorities affect sampling.
 - `training.use_n_step` toggles multi-step TD targets. With `n_step: 3`, the buffer stores 3-step returns before bootstrapping, which can propagate reward information faster than plain 1-step TD.
 - TD loss: `training.loss` is `smooth_l1` (Huber) or `mse`. Optional `training.grad_clip_norm` (>0) applies `clip_grad_norm_` on the local Q-network after each backward.
+- `visualization` controls qualitative policy demos. The default setup runs 10 greedy episodes, displays the environment, and records all episodes into a single mp4 with a small score overlay. This is useful for showing where the learned policy gains or loses reward instead of relying only on scalar metrics.
