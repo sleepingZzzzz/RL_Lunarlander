@@ -65,6 +65,9 @@ evaluation:
 
 hyperparameter_sweep:
   n_episodes: 500
+  # Report-style sweep: for each 3-value block, the second-largest value is treated as
+  # the shared default curve and is reused across all subplots. So 3 blocks -> 7 runs,
+  # not 9 repeated trainings of the same default config.
   experiments:
     - name: "Learning Rate (lr)"
       param: "lr"

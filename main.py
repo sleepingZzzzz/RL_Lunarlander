@@ -4,7 +4,7 @@ Entry point for the refactored Lunar Lander DQN project.
 Run from the project root, e.g.:
 
     python main.py --mode full
-    python main.py --mode sweep
+    python main.py --sweep
     python main.py --mode train --episodes 800
     python main.py --mode test --checkpoint checkpoints/dqn_lunar_lander.pth
 """
@@ -33,6 +33,20 @@ from src.experiments.report_figures import (
     plot_training_rewards,
 )
 from src.experiments.train import run_training
+
+
+def _configure_stdio() -> None:
+    """
+    Keep stdout/stderr live when redirected to log files.
+
+    This avoids the appearance of a "stuck" run during long sweeps launched via
+    Start-Process / shell redirection on Windows.
+    """
+    for stream_name in ("stdout", "stderr"):
+        stream = getattr(sys, stream_name, None)
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            reconfigure(line_buffering=True, write_through=True)
 
 
 def load_config(path: Path) -> dict:
@@ -132,6 +146,7 @@ def _make_run_dir(results_root: Path, mode: str) -> Path:
 
 
 def main() -> None:
+    _configure_stdio()
     parser = argparse.ArgumentParser(description="DQN Lunar Lander (refactored)")
     parser.add_argument("--config", type=Path, default=ROOT / "config.yaml", help="Path to YAML config")
     parser.add_argument(
@@ -144,6 +159,11 @@ def main() -> None:
             "seedcmp: 5 seeds + same config (compare config changes); "
             "train/test/sweep/full are legacy pipeline modes"
         ),
+    )
+    parser.add_argument(
+        "--sweep",
+        action="store_true",
+        help="Shortcut for --mode sweep: run the shared-default 7-run sweep and save hyperparameter_results.png",
     )
     parser.add_argument(
         "--checkpoint",
@@ -165,6 +185,10 @@ def main() -> None:
     )
     parser.add_argument("--no_hyperexp", action="store_true", help="Skip hyperparameter sweep in full mode")
     args = parser.parse_args()
+    if args.sweep:
+        if args.mode not in ("full", "sweep"):
+            parser.error("--sweep cannot be combined with --mode values other than 'sweep'")
+        args.mode = "sweep"
 
     cfg = resolve_cfg_paths(load_config(args.config), ROOT)
     cfg = merge_cli_overrides(cfg, args)
@@ -338,7 +362,7 @@ def main() -> None:
 
     if args.mode == "sweep":
         print("=" * 60)
-        print("超参数实验：仅运行 sweep（不训练/不测试基准模型）")
+        print("超参数实验：共享 default + 单变量对比（共 7 次训练）")
         print("=" * 60)
         exp_results = run_hyperparameter_sweep(cfg, checkpoint_dir=ckpt_dir)
         plot_hyperparameter_results(exp_results, run_results_dir / "hyperparameter_results.png")
