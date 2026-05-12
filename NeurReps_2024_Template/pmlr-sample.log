@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.4.22)  23 APR 2026 19:48
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.4.22)  12 MAY 2026 14:13
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -491,7 +491,7 @@ Package: float 2001/11/08 v1.3d Float enhancements (AL)
 \@floatcapt=\box82
 )
 Package translations Info: No language package found. I am going to use `englis
-h' as default language. on input line 145.
+h' as default language. on input line 152.
 
 (d:/app/TexLive/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-pdftex.de
 f
@@ -500,24 +500,24 @@ File: l3backend-pdftex.def 2026-02-18 L3 backend support: PDF output (pdfTeX)
 ) (./pmlr-sample.aux)
 \openout1 = `pmlr-sample.aux'.
 
-LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 145.
-LaTeX Font Info:    ... okay on input line 145.
-LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 145.
-LaTeX Font Info:    ... okay on input line 145.
-LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 145.
-LaTeX Font Info:    ... okay on input line 145.
-LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 145.
-LaTeX Font Info:    ... okay on input line 145.
-LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 145.
-LaTeX Font Info:    ... okay on input line 145.
-LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 145.
-LaTeX Font Info:    ... okay on input line 145.
-LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 145.
-LaTeX Font Info:    ... okay on input line 145.
-LaTeX Font Info:    Checking defaults for PD1/pdf/m/n on input line 145.
-LaTeX Font Info:    ... okay on input line 145.
-LaTeX Font Info:    Checking defaults for PU/pdf/m/n on input line 145.
-LaTeX Font Info:    ... okay on input line 145.
+LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 152.
+LaTeX Font Info:    ... okay on input line 152.
+LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 152.
+LaTeX Font Info:    ... okay on input line 152.
+LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 152.
+LaTeX Font Info:    ... okay on input line 152.
+LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 152.
+LaTeX Font Info:    ... okay on input line 152.
+LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 152.
+LaTeX Font Info:    ... okay on input line 152.
+LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 152.
+LaTeX Font Info:    ... okay on input line 152.
+LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 152.
+LaTeX Font Info:    ... okay on input line 152.
+LaTeX Font Info:    Checking defaults for PD1/pdf/m/n on input line 152.
+LaTeX Font Info:    ... okay on input line 152.
+LaTeX Font Info:    Checking defaults for PU/pdf/m/n on input line 152.
+LaTeX Font Info:    ... okay on input line 152.
 
 (d:/app/TexLive/texlive/2026/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
 [Loading MPS to PDF converter (version 2006.09.02).]
@@ -543,7 +543,7 @@ Package epstopdf-base Info: Redefining graphics rule for `.eps' on input line 4
 File: epstopdf-sys.cfg 2010/07/13 v1.3 Configuration of (r)epstopdf for TeX Liv
 e
 ))
-Package hyperref Info: Link coloring OFF on input line 145.
+Package hyperref Info: Link coloring OFF on input line 152.
  (./pmlr-sample.out) (./pmlr-sample.out)
 \@outlinefile=\write3
 \openout3 = `pmlr-sample.out'.
@@ -555,14 +555,14 @@ File: translations-basic-dictionary-english.trsl (english translation file `tra
 nslations-basic-dictionary')
 )
 Package translations Info: loading dictionary `translations-basic-dictionary' f
-or `english'. on input line 145.
-LaTeX Font Info:    Trying to load font information for U+msa on input line 147
+or `english'. on input line 152.
+LaTeX Font Info:    Trying to load font information for U+msa on input line 174
 .
 
 (d:/app/TexLive/texlive/2026/texmf-dist/tex/latex/amsfonts/umsa.fd
 File: umsa.fd 2013/01/14 v3.01 AMS symbols A
 )
-LaTeX Font Info:    Trying to load font information for U+msb on input line 147
+LaTeX Font Info:    Trying to load font information for U+msb on input line 174
 .
 
 (d:/app/TexLive/texlive/2026/texmf-dist/tex/latex/amsfonts/umsb.fd
@@ -570,156 +570,109 @@ File: umsb.fd 2013/01/14 v3.01 AMS symbols B
 ) [1{d:/app/TexLive/texlive/2026/texmf-var/fonts/map/pdftex/updmap/pdftex.map}
 
 {d:/app/TexLive/texlive/2026/texmf-dist/fonts/enc/dvips/cm-super/cm-super-ts1.e
-nc}]
+nc}] [2]
+<../results/runs/20260511_161132_seedcmp_SOTA1_greedy_patient_multievals_smooth
+L1clip/results/seedcmp_seed42_training.png, id=63, 722.7pt x 361.35pt>
+File: ../results/runs/20260511_161132_seedcmp_SOTA1_greedy_patient_multievals_s
+moothL1clip/results/seedcmp_seed42_training.png Graphic file (type png)
+<use ../results/runs/20260511_161132_seedcmp_SOTA1_greedy_patient_multievals_sm
+oothL1clip/results/seedcmp_seed42_training.png>
+Package pdftex.def Info: ../results/runs/20260511_161132_seedcmp_SOTA1_greedy_p
+atient_multievals_smoothL1clip/results/seedcmp_seed42_training.png  used on inp
+ut line 203.
+(pdftex.def)             Requested size: 212.47617pt x 103.22124pt.
+<../results/runs/20260511_161132_seedcmp_SOTA1_greedy_patient_multievals_smooth
+L1clip/results/seedcmp_seed42_test.png, id=66, 722.7pt x 289.08pt>
+File: ../results/runs/20260511_161132_seedcmp_SOTA1_greedy_patient_multievals_s
+moothL1clip/results/seedcmp_seed42_test.png Graphic file (type png)
+<use ../results/runs/20260511_161132_seedcmp_SOTA1_greedy_patient_multievals_sm
+oothL1clip/results/seedcmp_seed42_test.png>
+Package pdftex.def Info: ../results/runs/20260511_161132_seedcmp_SOTA1_greedy_p
+atient_multievals_smoothL1clip/results/seedcmp_seed42_test.png  used on input l
+ine 207.
+(pdftex.def)             Requested size: 212.47617pt x 81.49045pt.
 
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 206.
+[3
+pdfTeX warning (ext4): destination with the same identifier (name{figure.1}) ha
+s been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.221 T
+       he 3-config comparison supports the same conclusion. For seed 42, the...
+ <../results/runs/20260511_161132_seedcmp_SOTA1_greedy_patient_multievals_smoot
+hL1clip/results/seedcmp_seed42_training.png> <../results/runs/20260511_161132_s
+eedcmp_SOTA1_greedy_patient_multievals_smoothL1clip/results/seedcmp_seed42_test
+.png>]
+<../results/runs/20260512_003631_sweep/results/hyperparameter_results.png, id=7
+8, 1300.86pt x 361.35pt>
+File: ../results/runs/20260512_003631_sweep/results/hyperparameter_results.png 
+Graphic file (type png)
+<use ../results/runs/20260512_003631_sweep/results/hyperparameter_results.png>
+Package pdftex.def Info: ../results/runs/20260512_003631_sweep/results/hyperpar
+ameter_results.png  used on input line 225.
+(pdftex.def)             Requested size: 424.94574pt x 114.50783pt.
+<../results/runs/20260511_225509_structcmp/results/structcmp_hyperparameter_res
+ults.png, id=80, 1293.633pt x 414.7495pt>
+File: ../results/runs/20260511_225509_structcmp/results/structcmp_hyperparamete
+r_results.png Graphic file (type png)
+<use ../results/runs/20260511_225509_structcmp/results/structcmp_hyperparameter
+_results.png>
+Package pdftex.def Info: ../results/runs/20260511_225509_structcmp/results/stru
+ctcmp_hyperparameter_results.png  used on input line 232.
+(pdftex.def)             Requested size: 424.94574pt x 130.86325pt.
+ [4
+pdfTeX warning (ext4): destination with the same identifier (name{figure.2}) ha
+s been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.246 W
+       e also evaluated several advanced extensions, including Dueling DQN, ...
 
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `\lambda' on input line 206.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 206.
-
-<../src/Figure_3/results/multi_seeds/figure3_mean_only.png, id=75, 505.89pt x 3
-03.534pt>
-File: ../src/Figure_3/results/multi_seeds/figure3_mean_only.png Graphic file (t
-ype png)
-<use ../src/Figure_3/results/multi_seeds/figure3_mean_only.png>
-Package pdftex.def Info: ../src/Figure_3/results/multi_seeds/figure3_mean_only.
-png  used on input line 210.
-(pdftex.def)             Requested size: 212.47617pt x 127.48804pt.
-<../sutton_picture/figure3.png, id=77, 1178.4025pt x 963.6pt>
-File: ../sutton_picture/figure3.png Graphic file (type png)
-<use ../sutton_picture/figure3.png>
-Package pdftex.def Info: ../sutton_picture/figure3.png  used on input line 214.
-
-(pdftex.def)             Requested size: 212.47617pt x 173.73457pt.
-[2]
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 219.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `\alpha' on input line 219.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 219.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 219.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `\lambda' on input line 219.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 219.
-
-<../src/Figure_4/results/multi_seeds/figure4_mean_ylim.png, id=87, 549.252pt x 
-317.988pt>
-File: ../src/Figure_4/results/multi_seeds/figure4_mean_ylim.png Graphic file (t
-ype png)
-<use ../src/Figure_4/results/multi_seeds/figure4_mean_ylim.png>
-Package pdftex.def Info: ../src/Figure_4/results/multi_seeds/figure4_mean_ylim.
-png  used on input line 223.
-(pdftex.def)             Requested size: 212.47617pt x 123.01042pt.
-<../sutton_picture/figure4.png, id=88, 1170.3725pt x 845.1575pt>
-File: ../sutton_picture/figure4.png Graphic file (type png)
-<use ../sutton_picture/figure4.png>
-Package pdftex.def Info: ../sutton_picture/figure4.png  used on input line 227.
-
-(pdftex.def)             Requested size: 212.47617pt x 151.03885pt.
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 232.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `\alpha' on input line 232.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 232.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 232.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `\lambda' on input line 232.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 232.
-
-<../src/Figure_5/results/multi_seeds/figure5_rapid.png, id=90, 505.89pt x 303.5
-34pt>
-File: ../src/Figure_5/results/multi_seeds/figure5_rapid.png Graphic file (type 
-png)
-<use ../src/Figure_5/results/multi_seeds/figure5_rapid.png>
-Package pdftex.def Info: ../src/Figure_5/results/multi_seeds/figure5_rapid.png 
- used on input line 236.
-(pdftex.def)             Requested size: 212.47617pt x 127.48804pt.
-<../sutton_picture/figure5.png, id=91, 1063.975pt x 915.42pt>
-File: ../sutton_picture/figure5.png Graphic file (type png)
-<use ../sutton_picture/figure5.png>
-Package pdftex.def Info: ../sutton_picture/figure5.png  used on input line 240.
-
-(pdftex.def)             Requested size: 212.47617pt x 182.80139pt.
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
- [3 <../src/Figure_3/results/multi_seeds/figure3_mean_only.png> <../sutton_pict
-ure/figure3.png> <../src/Figure_4/results/multi_seeds/figure4_mean_ylim.png> <.
-./sutton_picture/figure4.png>] [4 <../src/Figure_5/results/multi_seeds/figure5_
-rapid.png> <../sutton_picture/figure5.png>]
-LaTeX Font Info:    Font shape `OT1/cmtt/bx/n' in size <10.95> not available
-(Font)              Font shape `OT1/cmtt/m/n' tried instead on input line 271.
- [5] (./pmlr-sample.aux)
+pdfTeX warning (ext4): destination with the same identifier (name{figure.3}) ha
+s been already used, duplicate ignored
+<argument> ...shipout:D \box_use:N \l_shipout_box 
+                                                  \__shipout_drop_firstpage_...
+l.246 W
+       e also evaluated several advanced extensions, including Dueling DQN, ...
+ <../results/runs/20260512_003631_sweep/results/hyperparameter_results.png> <..
+/results/runs/20260511_225509_structcmp/results/structcmp_hyperparameter_result
+s.png>] [5] (./pmlr-sample.aux)
  ***********
 LaTeX2e <2025-11-01>
 L3 programming layer <2026-03-20>
  ***********
+
+
+LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
+
 Package rerunfilecheck Info: File `pmlr-sample.out' has not changed.
-(rerunfilecheck)             Checksum: 662D1D72C26FD3FA848DAFE26AF89CCB;1923.
+(rerunfilecheck)             Checksum: 5189CFBD0067D861733A177EBA719547;1655.
  ) 
 Here is how much of TeX's memory you used:
- 17103 strings out of 467349
- 328281 string characters out of 5413538
- 749899 words of memory out of 5000000
- 45967 multiletter control sequences out of 15000+600000
- 638639 words of font info for 82 fonts, out of 8000000 for 9000
+ 17060 strings out of 467349
+ 328091 string characters out of 5413538
+ 746613 words of memory out of 5000000
+ 45934 multiletter control sequences out of 15000+600000
+ 636328 words of font info for 72 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
- 90i,9n,98p,705b,1032s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 90i,9n,98p,1154b,1033s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <d:/app/TexLive/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10
 .pfb><d:/app/TexLive/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmb
 x12.pfb><d:/app/TexLive/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/
 cmcsc10.pfb><d:/app/TexLive/texlive/2026/texmf-dist/fonts/type1/public/amsfonts
-/cm/cmex10.pfb><d:/app/TexLive/texlive/2026/texmf-dist/fonts/type1/public/amsfo
-nts/cm/cmmi10.pfb><d:/app/TexLive/texlive/2026/texmf-dist/fonts/type1/public/am
-sfonts/cm/cmmi12.pfb><d:/app/TexLive/texlive/2026/texmf-dist/fonts/type1/public
-/amsfonts/cm/cmmi8.pfb><d:/app/TexLive/texlive/2026/texmf-dist/fonts/type1/publ
-ic/amsfonts/cm/cmr10.pfb><d:/app/TexLive/texlive/2026/texmf-dist/fonts/type1/pu
-blic/amsfonts/cm/cmr8.pfb><d:/app/TexLive/texlive/2026/texmf-dist/fonts/type1/p
-ublic/amsfonts/cm/cmsy10.pfb><d:/app/TexLive/texlive/2026/texmf-dist/fonts/type
-1/public/amsfonts/cm/cmsy8.pfb><d:/app/TexLive/texlive/2026/texmf-dist/fonts/ty
-pe1/public/amsfonts/cm/cmti10.pfb><d:/app/TexLive/texlive/2026/texmf-dist/fonts
-/type1/public/amsfonts/cm/cmtt10.pfb><d:/app/TexLive/texlive/2026/texmf-dist/fo
-nts/type1/public/amsfonts/symbols/msam10.pfb><d:/app/TexLive/texlive/2026/texmf
--dist/fonts/type1/public/amsfonts/symbols/msbm10.pfb><d:/app/TexLive/texlive/20
-26/texmf-dist/fonts/type1/public/cm-super/sfrm0800.pfb>
-Output written on pmlr-sample.pdf (5 pages, 481470 bytes).
+/cm/cmmi10.pfb><d:/app/TexLive/texlive/2026/texmf-dist/fonts/type1/public/amsfo
+nts/cm/cmr10.pfb><d:/app/TexLive/texlive/2026/texmf-dist/fonts/type1/public/ams
+fonts/cm/cmr8.pfb><d:/app/TexLive/texlive/2026/texmf-dist/fonts/type1/public/am
+sfonts/cm/cmr9.pfb><d:/app/TexLive/texlive/2026/texmf-dist/fonts/type1/public/a
+msfonts/cm/cmsy10.pfb><d:/app/TexLive/texlive/2026/texmf-dist/fonts/type1/publi
+c/amsfonts/cm/cmsy8.pfb><d:/app/TexLive/texlive/2026/texmf-dist/fonts/type1/pub
+lic/amsfonts/cm/cmti10.pfb><d:/app/TexLive/texlive/2026/texmf-dist/fonts/type1/
+public/amsfonts/cm/cmtt10.pfb><d:/app/TexLive/texlive/2026/texmf-dist/fonts/typ
+e1/public/cm-super/sfrm0800.pfb>
+Output written on pmlr-sample.pdf (5 pages, 989119 bytes).
 PDF statistics:
- 197 PDF objects out of 1000 (max. 8388607)
- 146 compressed objects within 2 object streams
- 34 named destinations out of 1000 (max. 500000)
- 125 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 162 PDF objects out of 1000 (max. 8388607)
+ 117 compressed objects within 2 object streams
+ 25 named destinations out of 1000 (max. 500000)
+ 117 words of extra memory for PDF output out of 10000 (max. 10000000)
 

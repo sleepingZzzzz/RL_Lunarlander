@@ -59,6 +59,13 @@
 \setlength{\itemsep}{2pt}
 \setlength{\topsep}{2pt}
 \setlength{\parskip}{0pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{0pt}
+
+% Make figure captions slightly smaller and more compact.
+\makeatletter
+\renewcommand{\fnum@figure}{\footnotesize Figure \thefigure}
+\makeatother
 
  % The following command is just for this sample document:
 \newcommand{\cs}[1]{\texttt{\char`\\#1}}
@@ -76,14 +83,14 @@
 \editors{}
 
 \jmlryear{2026}
-\jmlrworkshop{084100251 Reinforcement Learning — Project 1}
+\jmlrworkshop{084100251 Reinforcement Learning — Project 2}
 
 %\editor{Editor's name}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 
 
-\title[TD($\lambda$) Replication]{Replicating Sutton (1988) Figures 3--5 for TD($\lambda$) on the Random Walk}
+\title[Greedy-Aligned Double DQN for LunarLander]{Improving Double DQN for LunarLander via Greedy-Aligned Training Protocol and Multi-Seed Validation}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % THE MANUSCRIPT, DATA AND CODE MUST BE ANONYMIZED DURING THE REVIEW PROCESS. 
@@ -147,144 +154,123 @@
 \maketitle
 
 % Override running headers (even/odd pages) for course report.
-\markboth{TD($\lambda$) Replication}{TD($\lambda$) Replication}
+\markboth{Greedy-Aligned Double DQN for LunarLander}{Greedy-Aligned Double DQN for LunarLander}
 
 \begin{abstract}
-We replicate Sutton (1988) Figures~3--5 for TD($\lambda$) on the bounded random-walk prediction task using accumulating eligibility traces. We align protocols across figures (Figure~3 (ours): repeated presentations with training-set-level updates; Figure~4 (ours): single presentation with per-sequence updates; Figure~5 (ours): best-\(\alpha\) extracted from Figure~4 (ours)) and reproduce the main qualitative trends relative to Figure~3--5 (Sutton). Remaining shifts are consistent with finite-sample training sets and PRNG differences, amplified by heavy-tailed episode lengths at high \(\alpha\).
+We study LunarLander in a course-project setting using a Double DQN agent, with the main goal of improving the training protocol rather than stacking additional advanced components. Our final method retains the standard Double DQN backbone with replay buffer and target network, and adds SmoothL1 loss, gradient clipping, and greedy-aligned monitoring for checkpoint selection and early stopping. Instead of selecting models according to exploratory training rewards, we periodically evaluate the greedy policy and track a short rolling average with a patience mechanism. The final protocol achieves a 5-seed aggregate mean of 231.46, with all 5 seeds exceeding the solved threshold of 200 on 100-episode greedy testing, outperforming an earlier buffer-only baseline whose aggregate mean is 225.66. Additional 3-config comparison and hyperparameter sweep results show that the protocol is reasonably robust around the default hyperparameter setting. Our main conclusion is that, for LunarLander, aligning training-time model selection with the final greedy evaluation target matters more than simply adding more advanced DQN components.
 \end{abstract}
 \begin{keywords}
-TD($\lambda$); bounded random walk; accumulating eligibility traces; protocol differences; robustness analysis; finite-sample variability
+Double DQN; LunarLander; greedy monitoring; multi-seed validation; hyperparameter sensitivity; training protocol
 \end{keywords}
 
 \section{Introduction}
 \label{sec:intro}
-\textbf{Motivation (weather prediction example).} Sutton (1988) motivates TD learning with a simple prediction problem: forecasting whether it will rain tomorrow from a stream of daily observations. The key challenge is \emph{multi-step prediction}: useful intermediate predictions must be improved before the final outcome is observed. Monte Carlo methods wait for the terminal outcome, while temporal-difference (TD) learning bootstraps from successive predictions, updating from one-step prediction differences. Eligibility traces with parameter \(\lambda\) interpolate between local TD-style updates and more global, return-based updates.
+The course project requires an RL agent that can solve LunarLander and a short report including a training curve, a post-training test result, and a hyperparameter analysis. The solved criterion follows the environment convention: the task is considered solved when the average reward over 100 consecutive episodes exceeds 200. Because LunarLander combines continuous state variables, delayed rewards, and substantial training variance, it is a suitable benchmark for studying not only value-based deep RL performance but also the effect of training protocol design on final outcomes.
 
-\textbf{Scope.} We replicate Sutton (1988) Figures~3--5 on the bounded random-walk task, emphasizing protocol alignment and finite-sample variability. We also cite Sutton and Barto (2020) for complementary discussion of TD prediction and traces~\citep{SB20}.
-\section{Problem Setup}
+During development, we found that a high score from a single random seed was not reliable evidence that a method was truly better. More importantly, the usual exploratory training reward is not identical to the final evaluation target, which is the greedy policy. If checkpoints are selected according to exploratory returns while the final score is measured by greedy testing, model selection can be systematically misled. Therefore, the main goal of this project is not to stack as many advanced components as possible, but to design a training protocol that is more consistent with the final evaluation target and more reliable across multiple seeds.
+
+\section{Experimental Setup and Final Protocol}
 \label{sec:setup}
-\textbf{Notation.} We follow Sutton (1988): each sequence is a state trajectory \(\{s_t\}_{t=1}^{m+1}\) where \(s_{m+1}\) is terminal and the outcome is \(z\in\{0,1\}\).
+We use the maintained \texttt{LunarLander-v3} environment from Gymnasium. The course PDF still refers to \texttt{LunarLander-v2}, but in the current Gymnasium release \texttt{v2} is deprecated, so we standardize on \texttt{v3}. Our implementation uses PyTorch and was trained on an RTX 4080 Laptop GPU. Unless otherwise stated, final testing uses a greedy policy with \(\epsilon = 0\).
 
-\textbf{Environment.} The bounded random walk has 7 states \(A,B,C,D,E,F,G\), with terminals \(A\) and \(G\). Each walk starts at \(D\), moves left/right with equal probability, and terminates upon reaching \(A\) (\(z=0\)) or \(G\) (\(z=1\)).
+Our base agent is Double DQN, with replay buffer, target network, and epsilon-greedy exploration. The default main configuration is \(lr = 5\times 10^{-4}\), \(\gamma = 0.99\), and batch size \(64\). The maximum training budget is 1000 episodes, with at most 1000 steps per episode.
 
-\textbf{Representation and prediction.} For nonterminal \(B,\dots,F\) we use one-hot features \(x(s)\in\mathbb{R}^5\) with parameters \(w\in\mathbb{R}^5\) and prediction \(P(s)=w^\top x(s)\). Terminal predictions use \(P(A)=0\) and \(P(G)=1\) (equivalently \(P_{m+1}\equiv z\)).
+The final SOTA protocol does not include Dueling DQN, PER, or N-step return. Instead, it improves the training procedure itself. The final version uses SmoothL1 loss to reduce the influence of large TD errors and applies gradient clipping with \(\texttt{grad\_clip\_norm}=5.0\). More importantly, it adopts greedy-based monitoring: training still uses epsilon-greedy exploration, but every 10 training episodes we run a greedy evaluation and track a rolling \(\texttt{GreedyAvg}(20)\). Once this rolling average first reaches 200, the run enters a patience phase; if the monitored score does not improve by more than 3 points for 80 subsequent training episodes, early stopping is triggered. Checkpoint selection uses a best-mode rule, so we keep the model corresponding to the best monitored score rather than simply the last one.
 
-\textbf{Targets and metric.} True values are \(v^{*}(B\ldots F)=\left[\tfrac{1}{6},\tfrac{2}{6},\tfrac{3}{6},\tfrac{4}{6},\tfrac{5}{6}\right]\). We evaluate \(\mathrm{RMS}(w)=\sqrt{\frac{1}{5}\sum_{s\in\{B,\dots,F\}}\bigl(w(s)-v^{*}(s)\bigr)^2}\).
+To balance efficiency and stability, greedy evaluation is staged. In the early phase, each evaluation uses one greedy episode. After a short-window greedy score reaches a threshold, we upgrade to three greedy episodes per evaluation and average them, reducing late-stage noise in model selection.
 
-\textbf{Generated data (by figure).}
+We use three layers of validation. First, 5-seed evaluation is the main evidence used to choose the final protocol. Second, a 3-config comparison tests whether the final protocol remains effective near the default hyperparameter setting. Third, a hyperparameter sweep satisfies the assignment requirement and shows local sensitivity to \(lr\), \(\gamma\), and batch size. To match the standard three-panel report figure, the sweep uses a shared-default one-factor-at-a-time design: the default curve is trained once and reused across panels, while only the non-default settings are run additionally.
 
-Following Sutton (1988), a training set contains 10 sequences and is the unit of averaging. We use \texttt{seed=2}: Figure~4/5 (ours) use \texttt{n\_sets=100} (single presentation, per-sequence updates; also multi-seed summaries over \texttt{100 seeds x 100 sets}), while Figure~3 (ours) uses \texttt{n\_sets=2100} and repeats each training set to convergence (also multi-seed robustness).
+\section{Design Rationale}
+\label{sec:analysis}
 
-\section{Algorithm \& Implementation}
-\label{sec:algo}
+The main reason for greedy-aligned monitoring is that exploratory training reward and final greedy performance are not the same target. In early experiments, some changes improved exploratory reward quickly and helped the agent reach the solved threshold sooner, but they did not necessarily improve the final greedy policy. If checkpoint selection and early stopping are still based on exploratory returns, two problems can occur: training may stop before the greedy policy has matured, and the wrong checkpoint may be selected among several candidates. We therefore moved the monitoring signal to greedy evaluation so that model selection is aligned with the final test metric.
 
-This section gives the backward-view TD($\lambda$) update and clarifies the \emph{update level} (when $w$ is changed), which differs across Figures~3--5 in Sutton (1988).
+We also treat 5-seed aggregate performance as the main evidence because LunarLander training is highly variable. A strong score from a single seed may reflect luck rather than a genuinely better protocol. By contrast, 5-seed aggregate results provide a more reliable view of overall robustness. For this reason, the final SOTA decision is based on the multi-seed result rather than the best single-seed peak.
 
-\textbf{Notation.} For a sequence \(\{s_t\}_{t=1}^{m+1}\) with terminal \(s_{m+1}\), define \(P_t \triangleq P(s_t)\). Under the linear/tabular representation, \(\nabla_w P_t = x(s_t)\) is one-hot, and terminal handling follows \sectionref{sec:setup}.
-
-\textbf{TD($\lambda$) with accumulating eligibility traces.} At each time step \(t\), the TD error is \(\delta_t = P_{t+1}-P_t\). The accumulating eligibility trace is updated as \(e_t = \lambda e_{t-1} + \nabla_w P_t\) with \(e_0=0\). The corresponding weight increment (Sutton (1988), Eq.~(4)) is \(\Delta w_t = \alpha\,\delta_t\, e_t\).
-These definitions specify the per-step update form of TD($\lambda$). Crucially, Sutton (1988) uses different update levels in Figures~3 and~4 (i.e., when $w$ is actually changed), and this can materially affect curve shapes and stability.
-
-\textbf{Update level and training paradigms (by figure).}
-\paragraph{Per-sequence update (Figure 4).}
-Figure~4 (ours) uses per-sequence updates as described in Eq.~(1). Specifically, \(w\) is held fixed within a sequence; \(\Delta w_t\) is accumulated over the sequence; and the weights are updated once at the end: \(w \leftarrow w + \sum_{t=1}^{m}\Delta w_t\).
-Under single presentation, we scan a \((\lambda,\alpha)\) grid, compute RMS after the 10 sequences in each set, and average over sets.
-
-\paragraph{Training-set-level update + repeated presentations (Figure 3).}
-Figure~3 (ours) differs in both training paradigm and update level. For a given training set (10 sequences), in each epoch we hold \(w\) fixed, compute the per-sequence accumulated increment \(\sum_t \Delta w_t\) for each sequence, and then update once using the total increment over the entire training set: \(w \leftarrow w + \sum_{\text{seq}\in \text{set}}\sum_{t\in \text{seq}}\Delta w_t\).
-The same set is repeated until convergence; with stable \(\alpha\), step size mainly affects speed, not the fixed point. We report RMS from converged weights, averaged over sets.
-
-\paragraph{Best-$\alpha$ extraction (Figure 5).}
-Figure 5 does not introduce a new training protocol. Instead, it uses the error surface \(E(\lambda,\alpha)\) from Figure 4 and extracts a performance boundary by taking the minimum over the discrete \(\alpha\) grid for each \(\lambda\): \(E_{\text{best}}(\lambda)=\min_{\alpha}E(\lambda,\alpha)\).
-This \(\min\) over noisy estimates can induce a small winner's-curse bias (\sectionref{sec:analysis}).
-
-\textbf{Implementation alignment notes.} To align with Sutton (1988), we use accumulating eligibility traces and handle terminal transitions via the boundary predictions \(P(A)=0\) and \(P(G)=1\), which matches \(P_{m+1}\) with the actual outcome \(z\). RMS is computed strictly over the nonterminal states \(B..F\). We also tested protocol variants (online updates, replacing traces) and found they can significantly reduce error; we therefore report them only as optional protocol-sensitivity ablations (space permitting), while the main results follow the original protocol.
+The 3-config comparison and hyperparameter sweep serve a different purpose. Even if a method works well at one default point, that alone does not show it has any local robustness. The 3-config comparison checks whether the final protocol still behaves reasonably under nearby settings, and the hyperparameter sweep visualizes the effect of \(lr\), \(\gamma\), and batch size as required by the assignment. Both are supplementary validations rather than replacements for the 5-seed evidence.
 
 \section{Results}
 \label{sec:results}
 
-\subsection{Figure 3: RMS at convergence vs $\lambda$}
-\noindent
+\subsection{Required single-run training and testing figures}
+To satisfy the assignment requirement, we report the training curve and the 100-episode greedy test result for the final SOTA model trained with seed 42. These two figures illustrate how a successful run converges during training and how the final policy behaves over a full evaluation set. At the same time, they should not be confused with the criterion used to choose the final SOTA; the final decision is still based on 5-seed aggregate performance.
+
+\begin{figure}[H]
+\centering
 \begin{minipage}{0.49\linewidth}
 \centering
-\includegraphics[width=\linewidth]{../src/Figure_3/results/multi_seeds/figure3_mean_only}
+\includegraphics[width=\linewidth,trim=8 8 8 10,clip]{../results/runs/20260511_161132_seedcmp_SOTA1_greedy_patient_multievals_smoothL1clip/results/seedcmp_seed42_training.png}
 \end{minipage}\hfill
 \begin{minipage}{0.49\linewidth}
 \centering
-\includegraphics[width=\linewidth]{../sutton_picture/figure3}
+\includegraphics[width=\linewidth,trim=8 8 8 10,clip]{../results/runs/20260511_161132_seedcmp_SOTA1_greedy_patient_multievals_smoothL1clip/results/seedcmp_seed42_test.png}
 \end{minipage}
+\caption{\footnotesize Required single-run figures from the final SOTA protocol using seed 42. Left: training rewards. Right: greedy test rewards over 100 episodes.}
+\label{fig:seed42_train_test}
+\end{figure}
 
-Left: Figure~3 (ours). Right: Figure~3 (Sutton). RMS increases with \(\lambda\) and approaches Widrow--Hoff as \(\lambda\rightarrow 1\).
+\subsection{Final 5-seed performance}
+The final protocol solves the task under all 5 seeds. The 100-episode greedy test means for seeds 42 through 46 are 255.16, 217.97, 239.50, 206.20, and 238.48, respectively. The aggregate mean is 231.46 and the standard deviation across seed means is 17.30, with \(5/5\) seeds above 200. This result shows that the final protocol is not supported by one especially lucky seed, but is strong at the aggregate level.
 
-\subsection{Figure 4: error vs $\alpha$ for selected $\lambda$}
-\noindent
-\begin{minipage}{0.49\linewidth}
+Compared with the earlier buffer-only baseline, whose 5-seed aggregate mean was 225.66, the final protocol improves the overall mean while keeping a very similar across-seed variance. This suggests that once replay buffer is already in place, further gains can still come from improving training-time monitoring and model selection.
+
+\subsection{Hyperparameter sensitivity and robustness}
+The hyperparameter sweep shows that \(lr = 10^{-4}\) learns much more slowly under the current protocol and that \(\gamma = 0.95\) clearly underperforms. By contrast, the default setting \(lr = 5\times 10^{-4}\), \(\gamma = 0.99\), and batch size 64 gives a better balance between convergence speed and stability. The batch-size panel also suggests that both 64 and 128 are viable, but 64 remains the safer default choice.
+
+The 3-config comparison supports the same conclusion. For seed 42, the \texttt{default} configuration achieves \(255.16 \pm 43.64\), \texttt{high\_gamma} achieves \(255.22 \pm 45.91\), and \texttt{big\_batch} drops to \(219.75 \pm 83.82\). Thus, the final protocol is not effective only at a single point, but the current default setting remains the most reliable main configuration.
+
+\begin{figure}[H]
 \centering
-\includegraphics[width=\linewidth]{../src/Figure_4/results/multi_seeds/figure4_mean_ylim}
-\end{minipage}\hfill
-\begin{minipage}{0.49\linewidth}
-\centering
-\includegraphics[width=\linewidth,trim=40 35 40 35,clip]{../sutton_picture/figure4}
-\end{minipage}
+\includegraphics[width=0.98\linewidth,trim=6 6 6 8,clip]{../results/runs/20260512_003631_sweep/results/hyperparameter_results.png}
+\caption{\footnotesize Hyperparameter sweep around the final protocol. The default setting provides the best balance between learning speed, final performance, and stability.}
+\label{fig:hyper_sweep}
+\end{figure}
 
-Left: Figure~4 (ours). Right: Figure~4 (Sutton). Curves decrease then increase with \(\alpha\), with sharp high-\(\alpha\) variance.
-
-\subsection{Figure 5: best-$\alpha$ error vs $\lambda$}
-\noindent
-\begin{minipage}{0.49\linewidth}
+\begin{figure}[H]
 \centering
-\includegraphics[width=\linewidth]{../src/Figure_5/results/multi_seeds/figure5_rapid}
-\end{minipage}\hfill
-\begin{minipage}{0.49\linewidth}
-\centering
-\includegraphics[width=\linewidth]{../sutton_picture/figure5}
-\end{minipage}
-
-Left: Figure~5 (ours). Right: Figure~5 (Sutton). Figure~5 (ours) takes the best \(\alpha\) from Figure~4 (ours); performance is best at intermediate \(\lambda\) and worsens toward \(\lambda\rightarrow 1\).
+\includegraphics[width=0.98\linewidth,trim=6 10 6 10,clip]{../results/runs/20260511_225509_structcmp/results/structcmp_hyperparameter_results.png}
+\caption{\footnotesize Three-config comparison under the final protocol. The default and high-gamma settings are close, while the larger-batch setting is weaker and more variable.}
+\label{fig:structcmp}
+\end{figure}
 
 \FloatBarrier
-\section{Analysis \& Discussion}
-\label{sec:analysis}
 
-\textbf{Main takeaway and agreement.} Figures~3--5 (ours) reproduce Sutton (1988) Figure~3--5 (Sutton) qualitatively: RMS increases with \(\lambda\) in the convergence setting; Figure~4 curves decrease then blow up as \(\alpha\) grows; and Figure~5 is lowest at intermediate \(\lambda\) and rises toward \(\lambda\to 1\).
+\section{Iteration Log and Ablation Summary}
+\label{sec:iter}
 
-\subsection{Differences from the paper and plausible explanations}
-We observe small numeric shifts and different variance patterns relative to the original figures; the most plausible causes are:
-\paragraph{(A) Unrecoverable finite training sets (high confidence).} Sutton's specific 100 training sets (10 sequences each) are not available, so our curves cannot match that exact finite sample; multi-seed averaging quantifies variability but cannot reproduce one particular 1988 draw.
-\paragraph{(B) PRNG/environment differences (medium--high).} Different PRNGs produce different rare long episodes; because episode lengths are heavy-tailed, a few extremes can noticeably shift means and inflate bands.
-\paragraph{(C) Figure 4 instability from long episodes (strong).} With per-sequence updates, long walks accumulate larger increments at high \(\alpha\), causing spikes and rapidly widening variance; this explains much of the high-\(\alpha\) mismatch without invoking protocol errors.
-\paragraph{(D) Best-\(\alpha\) selection bias (moderate).} Figure~5 takes \(\min_{\alpha}\) over noisy estimates, which biases errors downward (winner's curse) and can make multi-seed-derived curves look slightly smoother/optimistic.
-\paragraph{(E) Numerical safeguards for Figure 3 (moderate).} Convergence runs can oscillate/diverge for some \((\lambda,\alpha)\); stability checks and backoff reduce numerical artifacts without changing the evaluation definition.
+The iteration process can be summarized in three stages. First, we validated core stabilization components and found that adding replay buffer produced a clear improvement, yielding a buffer-only baseline with a 5-seed aggregate mean of 225.66. Second, we shifted attention from network structure to training protocol. SmoothL1 loss and gradient clipping often accelerated early learning, but their benefit was inconsistent when early stopping and checkpoint selection still relied on exploratory reward. This led us to replace explore-based selection with greedy-based monitoring.
 
-\section{Pitfalls \& Solutions}
-\label{sec:pitfalls}
+Third, we refined the greedy-monitoring version by introducing a short 20-point greedy average, patience-based early stopping, and staged multi-evaluation. This final protocol reduced monitoring noise and captured valuable checkpoints more reliably, which is why it produced the best 5-seed aggregate result in our experiments.
 
-Key pitfalls and fixes (details in experiment records/README).
-
-\paragraph{Pitfall 1: ``Too-good'' protocol variants}
-\textbf{Issue.} Variants (online updates / replacing traces) can yield lower RMS than the paper's protocol. \textbf{Fix.} We kept accumulating traces + per-sequence updates for the main results and treated variants only as optional ablations.
-
-\paragraph{Pitfall 2: Mixing update levels (Figure 3 vs Figure 4)}
-\textbf{Issue.} Mixing update levels across figures changes curve shapes. \textbf{Fix.} We implemented two distinct loops: Figure~3 uses repeated presentations with training-set-level updates; Figure~4 uses single presentation with per-sequence updates.
-
-\paragraph{Pitfall 3: Larger \texttt{n\_sets} can look worse}
-\textbf{Issue.} Larger \texttt{n\_sets} increases the chance of extreme long episodes dominating per-sequence updates at high \(\alpha\). \textbf{Fix.} We used the paper's \texttt{n\_sets=100} and relied on multi-seed means/bands to show variability.
-
-\paragraph{Pitfall 4: Negative plotted lower bands}
-\textbf{Issue.} The plotted lower band \(\text{mean}-\text{std}\) can be negative although RMS is nonnegative. \textbf{Fix.} We clip the lower band at 0 for visualization.
-
-\paragraph{Pitfall 5: Figure 3 instability/overflow}
-\textbf{Issue.} Batch-to-convergence runs can oscillate or diverge for some \(\lambda,\alpha\), causing slow runs or overflow. \textbf{Fix.} We added early divergence/oscillation detection with step-size backoff to ensure convergence before evaluation.
+We also evaluated several advanced extensions, including Dueling DQN, prioritized replay, and N-step return. Under the current tuning budget, none of them showed a clear net positive or net negative effect on aggregate performance, so we could not justify adding them to the final SOTA configuration. Overall, the main lesson from this iteration process is that on LunarLander, stable gains came more from better training-time model selection than from making the model increasingly complex.
 
 \section{Conclusion}
 \label{sec:conclusion}
-\textbf{Summary.} We replicated Sutton (1988) Figures~3--5 under protocol-aligned TD($\lambda$) and reproduced the main qualitative trends. \textbf{Takeaway.} Quantitative shifts are explained by unrecoverable finite samples/seeds, heavy-tailed episodes, and best-\(\alpha\) selection effects; multi-seed summaries provide interpretable uncertainty for replication.
+We built a Double DQN agent for LunarLander and systematically improved it through training-protocol design. The final results show that greedy-aligned monitoring, best checkpoint selection, a short rolling average, and patience-based early stopping together provide a stable gain at the multi-seed aggregate level. Our final 5-seed result reaches 231.46, and all 5 seeds exceed the solved threshold, indicating that the protocol is reliable rather than dependent on one lucky run.
 
-\begin{thebibliography}{9}
-\bibitem[Sutton(1988)]{Sut88}
-Richard S. Sutton.
-\newblock Learning to Predict by the Methods of Temporal Differences.
-\newblock \emph{Machine Learning}, 3:9--44, 1988.
+More importantly, this project shows that for this task, consistency between the training-time monitoring signal and the final evaluation target is more important than simply adding more advanced DQN components such as Dueling, PER, or N-step return. With more time, we would expand the number of seeds and revisit these extensions under more extensive tuning.
+
+\begin{thebibliography}{99}
+\bibitem[Mnih et~al.(2015)]{Mnih15}
+Volodymyr Mnih et~al.
+\newblock Human-level control through deep reinforcement learning.
+\newblock \emph{Nature}, 518(7540):529--533, 2015.
+
+\bibitem[van Hasselt et~al.(2016)]{Hasselt16}
+Hado van Hasselt, Arthur Guez, and David Silver.
+\newblock Deep reinforcement learning with double Q-learning.
+\newblock In \emph{Proceedings of the AAAI Conference on Artificial Intelligence}, volume 30, 2016.
+
+\bibitem[Wang et~al.(2016)]{Wang16}
+Ziyu Wang et~al.
+\newblock Dueling network architectures for deep reinforcement learning.
+\newblock In \emph{Proceedings of the 33rd International Conference on Machine Learning}, pages 1995--2003, 2016.
+
+\bibitem[Schaul et~al.(2016)]{Schaul16}
+Tom Schaul, John Quan, Ioannis Antonoglou, and David Silver.
+\newblock Prioritized experience replay.
+\newblock In \emph{International Conference on Learning Representations}, 2016.
 
 \bibitem[Sutton and Barto(2020)]{SB20}
 Richard S. Sutton and Andrew G. Barto.

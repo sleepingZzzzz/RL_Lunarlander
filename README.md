@@ -21,7 +21,7 @@ Box2D is required for Lunar Lander. On Windows, if wheels fail, follow Gymnasium
 
 **Environment ID:** The course PDF names `LunarLander-v2`. Current Gymnasium versions deprecate `v2` and require `LunarLander-v3` (same discrete task; fixes determinism / obs bounds — see Gymnasium docs). Default in `config.yaml` is `LunarLander-v3`.
 
-**NumPy vs PyTorch:** If you see `NumPy 2.x` errors when importing PyTorch (`_ARRAY_API not found`), downgrade NumPy to 1.x: `pip install "numpy>=1.24,<2"` (already pinned in `requirements.txt`).
+**NumPy vs PyTorch:** `requirements.txt` already pins NumPy to `>=1.24,<2.0`, because some PyTorch builds used in course environments are not ABI-compatible with NumPy 2.x. If your environment already installed NumPy 2.x, rerun `pip install -r requirements.txt` or explicitly run `pip install "numpy>=1.24,<2.0"`.
 
 ## Run
 
