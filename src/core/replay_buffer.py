@@ -16,7 +16,8 @@ class ReplayBatch:
     actions: torch.Tensor
     rewards: torch.Tensor
     next_states: torch.Tensor
-    dones: torch.Tensor
+    terminals: torch.Tensor
+    horizons: torch.Tensor
     weights: torch.Tensor
     indices: np.ndarray | None
 
@@ -37,7 +38,7 @@ class ReplayBuffer:
         n_step: int = 3,
         gamma: float = 0.99,
     ) -> None:
-        self.memory: deque[tuple[np.ndarray, int, float, np.ndarray, bool]] = deque(maxlen=buffer_size)
+        self.memory: deque[tuple[np.ndarray, int, float, np.ndarray, bool, int]] = deque(maxlen=buffer_size)
         self.priorities: deque[float] = deque(maxlen=buffer_size)
         self.batch_size = batch_size
         self.device = device
@@ -53,46 +54,33 @@ class ReplayBuffer:
         self.n_step_queue: deque[tuple[np.ndarray, int, float, np.ndarray, bool]] = deque(maxlen=self.n_step)
 
     def _append_transition(
-        self, state: np.ndarray, action: int, reward: float, next_state: np.ndarray, done: bool
+        self, state: np.ndarray, action: int, reward: float, next_state: np.ndarray, terminal: bool, horizon: int
     ) -> None:
-        self.memory.append((state, action, reward, next_state, done))
-        max_priority = max(self.priorities, default=1.0)
-        self.priorities.append(float(max_priority))
+        self.memory.append((state, action, reward, next_state, terminal, horizon))
+        if self.prioritized:
+            self.priorities.append(max(self.priorities, default=1.0))
 
-    def _get_n_step_transition(self) -> tuple[np.ndarray, int, float, np.ndarray, bool]:
+    def _get_n_step_transition(self) -> tuple[np.ndarray, int, float, np.ndarray, bool, int]:
         state, action, _, _, _ = self.n_step_queue[0]
         total_reward = 0.0
-        next_state = self.n_step_queue[-1][3]
-        done = self.n_step_queue[-1][4]
-
-        for idx, (_, _, reward, next_s, terminal) in enumerate(self.n_step_queue):
+        for idx, (_, _, reward, _, _) in enumerate(self.n_step_queue):
             total_reward += (self.gamma**idx) * float(reward)
-            next_state = next_s
-            done = terminal
-            if terminal:
-                break
+        _, _, _, next_state, terminal = self.n_step_queue[-1]
+        return state, action, total_reward, next_state, terminal, len(self.n_step_queue)
 
-        return state, action, total_reward, next_state, done
-
-    def add(self, state: np.ndarray, action: int, reward: float, next_state: np.ndarray, done: bool) -> None:
+    def add(
+        self, state: np.ndarray, action: int, reward: float, next_state: np.ndarray,
+        terminated: bool, truncated: bool = False,
+    ) -> None:
         if not self.use_n_step or self.n_step == 1:
-            self._append_transition(state, action, reward, next_state, done)
+            self._append_transition(state, action, reward, next_state, terminated, 1)
             return
 
-        self.n_step_queue.append((state, action, reward, next_state, done))
-        if len(self.n_step_queue) < self.n_step and not done:
-            return
-
-        if done:
-            while self.n_step_queue:
-                s, a, r, ns, d = self._get_n_step_transition()
-                self._append_transition(s, a, r, ns, d)
-                self.n_step_queue.popleft()
-            return
-
-        s, a, r, ns, d = self._get_n_step_transition()
-        self._append_transition(s, a, r, ns, d)
-        self.n_step_queue.popleft()
+        # Both boundaries flush the queue. Only termination suppresses bootstrapping.
+        self.n_step_queue.append((state, action, reward, next_state, terminated))
+        while self.n_step_queue and (terminated or truncated or len(self.n_step_queue) == self.n_step):
+            self._append_transition(*self._get_n_step_transition())
+            self.n_step_queue.popleft()
 
     def _beta(self) -> float:
         progress = min(1.0, self.sample_count / self.beta_frames)
@@ -113,19 +101,21 @@ class ReplayBuffer:
             weights /= weights.max()
 
         experiences = [self.memory[int(i)] for i in indices]
-        states, actions, rewards, next_states, dones = zip(*experiences)
+        states, actions, rewards, next_states, terminals, horizons = zip(*experiences)
         states_t = torch.as_tensor(np.array(states), dtype=torch.float32, device=self.device)
         actions_t = torch.as_tensor(np.array(actions), dtype=torch.int64, device=self.device).unsqueeze(1)
         rewards_t = torch.as_tensor(np.array(rewards), dtype=torch.float32, device=self.device).unsqueeze(1)
         next_states_t = torch.as_tensor(np.array(next_states), dtype=torch.float32, device=self.device)
-        dones_t = torch.as_tensor(np.array(dones, dtype=np.float32), dtype=torch.float32, device=self.device).unsqueeze(1)
+        terminals_t = torch.as_tensor(terminals, dtype=torch.float32, device=self.device).unsqueeze(1)
+        horizons_t = torch.as_tensor(horizons, dtype=torch.float32, device=self.device).unsqueeze(1)
         weights_t = torch.as_tensor(weights, dtype=torch.float32, device=self.device).unsqueeze(1)
         return ReplayBatch(
             states=states_t,
             actions=actions_t,
             rewards=rewards_t,
             next_states=next_states_t,
-            dones=dones_t,
+            terminals=terminals_t,
+            horizons=horizons_t,
             weights=weights_t,
             indices=indices,
         )

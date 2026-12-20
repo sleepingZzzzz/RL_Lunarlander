@@ -40,7 +40,7 @@ def plot_test_rewards(scores: list[float], out_path: str | Path) -> Path:
     ax.axhline(200, color="red", linestyle="--", label="Solved (200)")
     ax.set_xlabel("Episode")
     ax.set_ylabel("Total Reward")
-    ax.set_title("Test Rewards (100 Episodes)")
+    ax.set_title(f"Test Rewards ({len(scores)} Episodes)")
     ax.legend()
     ax.grid(alpha=0.3, axis="y")
     return save_figure(out_path)

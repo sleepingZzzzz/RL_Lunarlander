@@ -33,26 +33,21 @@ training:
   # Multi-step target: false = standard 1-step TD, true = N-step return with the horizon below.
   use_n_step: false
   n_step: 3
-  # Early stop / best_ckpt depend on a short moving average plus patience:
-  # - early_stop_metric: "explore" = TrainAvg(window) on ε-greedy returns.
-  #                      "greedy" = every N episodes run a small greedy-eval batch and track GreedyAvg(window).
-  # - monitor_window: rolling window size used for both best-checkpoint selection and early stop.
-  # - early_stop_threshold: enter patience mode after Avg(window) first reaches this score.
-  # - early_stop_patience: stop after this many episodes without improving Avg(window) by `early_stop_min_delta`.
-  # - greedy_eval_every / greedy_eval_episodes_*: evaluate every N train episodes; use K=1 early, then K=3
-  #   once a short greedy average (default GreedyAvg20) reaches the upgrade threshold.
-  # - save_mode: "solve" = save at stop; "best" = save checkpoint when monitor avg was highest so far.
+  # Monitor a fixed validation panel. Patience counts checks, not training episodes.
+  # Rolling means control stopping. Rank individual policies by their own validation means.
   early_stop_metric: "greedy"
-  monitor_window: 20
+  greedy_eval_every: 20
+  greedy_eval_episodes: 8
+  validation_first_seed: 10000001
+  monitor_window: 3
+  min_train_episodes: 500
   early_stop_threshold: 200.0
-  early_stop_patience: 80
-  early_stop_min_delta: 3.0
-  greedy_eval_every: 10
-  greedy_eval_upgrade_window: 10
-  greedy_eval_upgrade_threshold: 150.0
-  greedy_eval_episodes_early: 1
-  greedy_eval_episodes_late: 3
+  patience_checks: 6
+  early_stop_min_delta: 5.0
   save_mode: "best"
+  candidate_count: 3
+  selection_first_seed: 11000001
+  selection_episodes: 30
 
 paths:
   results: "results"
@@ -60,8 +55,13 @@ paths:
   model_filename: "dqn_lunar_lander.pth"
 
 evaluation:
-  n_episodes: 100
-  test_seed: 42
+  # test_seed is the offset BEFORE the first reset. All models share a panel.
+  test_seed: 1500000
+  n_episodes: 200
+  panels:
+    historical: {test_seed: 42, n_episodes: 100}
+    debug: {test_seed: 1500000, n_episodes: 200}
+    holdout: {test_seed: 2000000, n_episodes: 200}
 
 visualization:
   # Short qualitative rollout for presentation / submission demo.
@@ -101,7 +101,7 @@ comparisons:
   n_episodes: null
 
   # seedcmp only: optional per-seed fixed training episode cap.
-  # Leave null for normal early-stop + buffer behavior.
+  # Leave null for normal validation-based stopping.
   seed_episode_budget: null
 
   # Used by seedcmp. Feel free to change.

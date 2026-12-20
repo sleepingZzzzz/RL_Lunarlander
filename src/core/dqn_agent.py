@@ -104,7 +104,6 @@ class DQNAgent:
         self.t_step = 0
         self.epsilon = float(hp["eps_start"])
         self.use_n_step = bool(hp.get("use_n_step", False))
-        self.n_step = max(int(hp.get("n_step", 3)), 1)
 
         loss_name = str(hp.get("loss", "mse")).strip().lower()
         if loss_name in ("smooth_l1", "huber"):
@@ -115,15 +114,18 @@ class DQNAgent:
             raise ValueError(f"training.loss must be 'mse', 'smooth_l1', or 'huber', got {loss_name!r}")
         self.grad_clip_norm = float(hp.get("grad_clip_norm", 0.0))
 
-    def step(self, state: np.ndarray, action: int, reward: float, next_state: np.ndarray, done: bool) -> None:
-        self.memory.add(state, action, reward, next_state, done)
+    def step(
+        self, state: np.ndarray, action: int, reward: float, next_state: np.ndarray,
+        terminated: bool, truncated: bool = False,
+    ) -> None:
+        self.memory.add(state, action, reward, next_state, terminated, truncated)
         self.t_step = (self.t_step + 1) % int(self.hp["update_every"])
         if self.t_step == 0 and len(self.memory) >= int(self.hp["batch_size"]):
             experiences = self.memory.sample()
             self._learn(experiences)
 
     def act(self, state: np.ndarray) -> int:
-        if random.random() < self.epsilon:
+        if self.epsilon > 0 and random.random() < self.epsilon:
             return random.randrange(self.action_size)
         state_t = torch.as_tensor(state, dtype=torch.float32, device=self.device).unsqueeze(0)
         self.qnetwork_local.eval()
@@ -135,21 +137,21 @@ class DQNAgent:
     def decay_epsilon(self) -> None:
         self.epsilon = max(float(self.hp["eps_end"]), self.epsilon * float(self.hp["eps_decay"]))
 
-    def _learn(
-        self,
-        experiences: ReplayBatch,
-    ) -> None:
+    @torch.no_grad()
+    def _td_targets(self, experiences: ReplayBatch) -> torch.Tensor:
+        next_states = experiences.next_states
+        next_actions = self.qnetwork_local(next_states).argmax(dim=1, keepdim=True)
+        q_next = self.qnetwork_target(next_states).gather(1, next_actions)
+        gamma = float(self.hp["gamma"])
+        discount = gamma ** experiences.horizons if self.use_n_step else gamma
+        return experiences.rewards + discount * q_next * (1.0 - experiences.terminals)
+
+    def _learn(self, experiences: ReplayBatch) -> None:
         states = experiences.states
         actions = experiences.actions
-        rewards = experiences.rewards
-        next_states = experiences.next_states
-        dones = experiences.dones
         weights = experiences.weights
 
-        next_actions = self.qnetwork_local(next_states).argmax(dim=1, keepdim=True)
-        q_targets_next = self.qnetwork_target(next_states).gather(1, next_actions).detach()
-        gamma_power = float(self.hp["gamma"]) ** (self.n_step if self.use_n_step else 1)
-        q_targets = rewards + gamma_power * q_targets_next * (1.0 - dones)
+        q_targets = self._td_targets(experiences)
         q_expected = self.qnetwork_local(states).gather(1, actions)
 
         td_errors = q_expected - q_targets
