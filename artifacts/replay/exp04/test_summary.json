@@ -1,0 +1,167 @@
+{
+  "env_id": "LunarLander-v3",
+  "panel": "holdout_excerpt",
+  "checkpoint": "artifacts/weights/exp04/seed44.pth",
+  "checkpoint_sha256": "d1fdfec38c55908993796ffcf03eabd5007b2fac4246128e26e2d5d17ad3350f",
+  "device": "cuda",
+  "epsilon": 0.0,
+  "seconds": 0.3190192999318242,
+  "mean_steps": 320.6666666666667,
+  "total_steps": 962,
+  "count": 3,
+  "first_seed": 2000001,
+  "last_seed": 2000003,
+  "stats": {
+    "mean": 258.13875719250774,
+    "std": 19.922052013430786,
+    "min": 240.67860654048872,
+    "max": 286.01797320538265,
+    "median": 247.719691831652,
+    "p10": 242.08682359872137,
+    "p90": 278.35831693063653
+  },
+  "end_reasons": {
+    "at_rest": 3
+  },
+  "state_fields": [
+    "x",
+    "y",
+    "vx",
+    "vy",
+    "angle",
+    "angular_velocity",
+    "left_leg",
+    "right_leg"
+  ],
+  "episodes": [
+    {
+      "reset_seed": 2000001,
+      "return": 286.01797320538265,
+      "steps": 374,
+      "terminated": true,
+      "truncated": false,
+      "local_cutoff": false,
+      "end_reason": "at_rest",
+      "action_counts": [
+        111,
+        35,
+        190,
+        38
+      ],
+      "main_engine_steps": 190,
+      "side_engine_steps": 73,
+      "leg_contact_steps": [
+        42,
+        37
+      ],
+      "first_contact_step": 330,
+      "pre_contact_state": [
+        0.07545099407434464,
+        0.012211642228066921,
+        -0.18435777723789215,
+        -0.10490879416465759,
+        -0.10077503323554993,
+        -0.11771239340305328,
+        0.0,
+        0.0
+      ],
+      "final_state": [
+        0.05643158033490181,
+        -0.00040714978240430355,
+        0.0,
+        0.0,
+        0.0010261288844048977,
+        0.0,
+        1.0,
+        1.0
+      ],
+      "seconds": 0.1430285000242293
+    },
+    {
+      "reset_seed": 2000002,
+      "return": 240.67860654048872,
+      "steps": 340,
+      "terminated": true,
+      "truncated": false,
+      "local_cutoff": false,
+      "end_reason": "at_rest",
+      "action_counts": [
+        83,
+        72,
+        170,
+        15
+      ],
+      "main_engine_steps": 170,
+      "side_engine_steps": 87,
+      "leg_contact_steps": [
+        53,
+        59
+      ],
+      "first_contact_step": 282,
+      "pre_contact_state": [
+        -0.20116177201271057,
+        0.051948461681604385,
+        0.1353607028722763,
+        -0.15216897428035736,
+        -0.15006990730762482,
+        0.030593905597925186,
+        0.0,
+        0.0
+      ],
+      "final_state": [
+        -0.16992291808128357,
+        0.022993192076683044,
+        0.0,
+        0.0,
+        -0.20566578209400177,
+        0.0,
+        1.0,
+        1.0
+      ],
+      "seconds": 0.10152169992215931
+    },
+    {
+      "reset_seed": 2000003,
+      "return": 247.719691831652,
+      "steps": 248,
+      "terminated": true,
+      "truncated": false,
+      "local_cutoff": false,
+      "end_reason": "at_rest",
+      "action_counts": [
+        112,
+        8,
+        118,
+        10
+      ],
+      "main_engine_steps": 118,
+      "side_engine_steps": 18,
+      "leg_contact_steps": [
+        45,
+        44
+      ],
+      "first_contact_step": 199,
+      "pre_contact_state": [
+        -0.02455301210284233,
+        0.00815657153725624,
+        0.0901927798986435,
+        -0.13044244050979614,
+        -0.07369779050350189,
+        -0.09685216099023819,
+        0.0,
+        0.0
+      ],
+      "final_state": [
+        -0.00862665195018053,
+        -0.0011193656828254461,
+        0.0,
+        0.0,
+        0.0022109404671937227,
+        0.0,
+        1.0,
+        1.0
+      ],
+      "seconds": 0.0744690999854356
+    }
+  ]
+}
