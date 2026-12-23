@@ -1,17 +1,67 @@
+# Python environments and caches
 __pycache__/
 *.py[cod]
-*.pth
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.ipynb_checkpoints/
+.coverage
+htmlcov/
 .venv/
 venv/
 env/
 
-results/*
-!results/.gitkeep
-checkpoints/*
-!checkpoints/.gitkeep
+# Keep raw runs, experiment exports and training checkpoints local.
+*.pth
+/checkpoints/*
+!/checkpoints/.gitkeep
+/results/*
+!/results/.gitkeep
+**/exp[0-9]*/**/*.pdf
 
+# Publish only the selected policy, compact tables and presentation files.
+/artifacts/**
+!/artifacts/README.md
+!/artifacts/weights/
+!/artifacts/weights/exp04/
+!/artifacts/weights/exp04/seed44.pth
+!/artifacts/debug/
+!/artifacts/debug/summary.csv
+!/artifacts/debug/training.json
+!/artifacts/debug/comparison.png
+!/artifacts/holdout/
+!/artifacts/holdout/summary.csv
+!/artifacts/holdout/checkpoints.csv
+!/artifacts/holdout/paired.csv
+!/artifacts/holdout/comparison.png
+
+# The paired demo uses three recorded scenes and requires no baseline weights.
+!/artifacts/comparison.mp4
+!/artifacts/replay/
+!/artifacts/replay/exp0[14]/
+!/artifacts/replay/exp0[14]/test_summary.json
+!/artifacts/replay/exp0[14]/trajectories.npz
+
+# Deferred until the paper and project notes are ready for review.
+/.log/
+/Formatting_Instructions_For_NeurIPS_2026/checklist.tex
+/Formatting_Instructions_For_NeurIPS_2026/neurips_2026.sty
+/Formatting_Instructions_For_NeurIPS_2026/neurips_2026.tex
+
+# LaTeX intermediates. Keep source files, figures and final PDFs visible.
+*.aux
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.synctex.gz(busy)
+*.toc
+
+# Local editor and OS files
 .claude/
 .vscode/
+.idea/
+.DS_Store
+Thumbs.db
