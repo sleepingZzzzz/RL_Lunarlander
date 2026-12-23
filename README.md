@@ -1,115 +1,101 @@
-# Project 2 — Lunar Lander (refactored DQN)
+# Double DQN for LunarLander
 
-This folder contains the **refactored** pipeline under `src/`. The **`baseline/`** tree is a **frozen reference snapshot** (refactored layout + old configs): do **not** change it when iterating. All new structure, training policy, and experiments are developed in the **root project** (`main.py`, `config.yaml`, `src/`) **relative to** that baseline.
+This project trains a Double DQN agent to land between two flags in Gymnasium’s discrete `LunarLander-v3` environment. The agent uses eight state variables to choose one of four actions. I compared three ways to stop training and select checkpoints, tested changes to the loss, network, replay sampling and return horizon, and built a tool to replay two policies on the same terrain.
 
-## Layout
+The selected configuration, **Experiment 4**, averaged **236.64** on held-out scenes across five training seeds. The original baseline averaged **219.55**. The repository includes [one checkpoint for inference](artifacts/weights/exp04/seed44.pth) and [results for all 15 tested policies](artifacts/holdout/checkpoints.csv).
 
-- `main.py` — CLI entry (loads `config.yaml` from project root)
-- `config.yaml` — hyperparameters, paths, sweep definitions
-- `src/core/` — `LunarLander` factory + `QNetwork`, `ReplayBuffer`, `DQNAgent`
-- `src/plots/` — plotting utilities (style, smoothing, save)
-- `src/experiments/` — train / evaluate / hyperparameter sweep / report figures
-- `baseline/` — **read-only reference** (not imported by `src/`); compare against it in reports but edit only the root project
+[Final policy video](display.mp4) · [Side-by-side replay](artifacts/comparison.mp4) · [Experiment records](artifacts/README.md) · [Original course report (PDF)](NeurReps_2024_Template/pmlr-sample.pdf)
 
-## Setup
+## Final evaluation
 
-```bash
-pip install -r requirements.txt
-```
+The evaluation covered five checkpoints per configuration, one for each training seed from 42 to 46. Each policy used greedy actions on the same 200 held-out scenes, with reset seeds 2,000,001–2,000,200. The table reports the mean and population standard deviation of the five **checkpoint means**. The last column counts episodes that ended at the time limit.
 
-Box2D is required for Lunar Lander. On Windows, if wheels fail, follow Gymnasium Box2D troubleshooting.
+| Experiment | Training protocol | Development mean | Holdout mean ± SD | Time limits / 1,000 |
+| --- | --- | ---: | ---: | ---: |
+| 1 · Baseline | Exploratory returns, MSE | 222.88 | 219.55 ± 18.60 | 133 |
+| 3 · Course model | Course greedy monitor, Smooth L1 and clipping | 234.80 | 233.21 ± 13.90 | 155 |
+| 4 · Final policy | Fixed validation, MSE | 241.35 | 236.64 ± 19.91 | 78 |
 
-**Environment ID:** The course PDF names `LunarLander-v2`. Current Gymnasium versions deprecate `v2` and require `LunarLander-v3` (same discrete task; fixes determinism / obs bounds — see Gymnasium docs). Default in `config.yaml` is `LunarLander-v3`.
+![Held-out return by training seed for the baseline, course model and selected policy](artifacts/holdout/comparison.png)
 
-**NumPy vs PyTorch:** `requirements.txt` already pins NumPy to `>=1.24,<2.0`, because some PyTorch builds used in course environments are not ABI-compatible with NumPy 2.x. If your environment already installed NumPy 2.x, rerun `pip install -r requirements.txt` or explicitly run `pip install "numpy>=1.24,<2.0"`.
+Experiment 4 averaged 17.09 points above the baseline (4 of 5 paired wins) and 3.43 above the course model (3 of 5). The latter result is sensitive to the training seed. Leaving out one seed at a time gives differences from −1.66 to +9.53. The protocols also differ in training duration, validation cost and implementation details, so these results cannot isolate the effect of early stopping or establish a sample-efficiency gain.
 
-## Run
+Experiment 4 reached the time limit less often. The evaluator flagged 16 likely body collisions in 1,000 episodes for Experiment 4 and 7 each for the baseline and course model. Training seed 45 accounted for 13 of those 16 cases.
 
-From this directory (`P2/`):
+[Per-checkpoint results](artifacts/holdout/checkpoints.csv) · [Holdout summary](artifacts/holdout/summary.csv) · [Paired differences](artifacts/holdout/paired.csv)
 
-```bash
-python main.py --mode full
-```
+## How the policy was chosen
 
-Fast iteration (1 seed + 1 config, train+test only):
+The baseline selected weights using exploratory training returns and allowed up to 100 additional episodes after reaching the target. The course model switched to periodic greedy monitoring. The current protocol separates two decisions.
 
-```bash
-python main.py --mode quick
-```
+1. **When to stop training.** Every 20 episodes, evaluate the greedy policy on eight fixed validation scenes. A rolling mean over three checks activates patience once training has reached 500 episodes and the mean reaches 200. Six checks without an improvement of more than five points trigger stopping. Training ends after at most 1,000 episodes.
+2. **Which checkpoint to keep.** Rank individual checkpoints by their own eight-scene means. Evaluate the top three on 30 separate scenes and keep the highest-scoring checkpoint for each training seed.
 
-Structure comparison (1 seed + 3 configs, train+test):
+The development set used another 200 scenes per checkpoint. Experiment 4 had the highest average return across the 11 configurations. It uses a Q-network with two hidden layers of 256 units each, one-step Double DQN targets, uniform replay and mean squared error without gradient clipping. Its five runs averaged 804 training episodes, compared with 713 for the baseline and 818 for the course model.
 
-```bash
-python main.py --mode structcmp
-```
+![Development results for all 11 configurations, with a dot for each training seed](artifacts/debug/comparison.png)
 
-Config robustness check (5 seeds + same config, train+test):
+Dueling heads, prioritized experience replay (PER) and three-step targets were tested separately on top of Smooth L1 loss and gradient clipping. None improved the mean consistently across the two greedy protocols. For example, adding three-step targets in Experiment 7 raised mean return by 1.94 points over Experiment 5, but only two of five seeds improved. Inferred body contacts rose from 14 to 92 per 1,000 episodes. The older PER run had only three training seeds. These comparisons do not cover combinations of extensions.
+
+[Training settings](artifacts/debug/training.json) · [Development results](artifacts/debug/summary.csv) · [Protocol details and limitations](artifacts/README.md)
+
+## Run the project
+
+Run all commands from the repository root, where [main.py](main.py) and [config.yaml](config.yaml) live. Use a Python 3.12 environment and install the [pinned dependencies](requirements.txt). The reported runs used Windows, Python 3.12.12, PyTorch 2.7.1+cu118, NumPy 2.2.6, Gymnasium 1.3.0 and Box2D 2.3.10.
 
 ```bash
-python main.py --mode seedcmp
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
 ```
 
-Hyperparameter sweep only (no baseline train/test stages):
+The default device, `auto`, selects CUDA when available and otherwise uses the CPU. Use `--device cpu` or `--device cuda:0` to select a device explicitly. Floating-point differences across devices and builds can change greedy actions.
+
+### Evaluate the included checkpoint
+
+The repository includes the [Experiment 4 weights for training seed 44](artifacts/weights/exp04/seed44.pth). You can evaluate this policy without training. Start with a short CPU check on the first three development scenes, reset seeds 1,500,001–1,500,003. The recorded mean return is **240.79**.
 
 ```bash
-python main.py --mode sweep
+python main.py --mode test --device cpu --seed 44 --eval-set debug --eval-episodes 3 --checkpoint artifacts/weights/exp04/seed44.pth
 ```
 
-Train only:
+Run the same policy on all 200 holdout scenes to compare against the row with `exp=4` and `seed=44` in [checkpoints.csv](artifacts/holdout/checkpoints.csv). Its recorded mean is **259.41**, with a standard deviation of **25.53** across scenes. The five-seed mean of **236.64** requires aggregating all five Experiment 4 rows.
 
 ```bash
-python main.py --mode train --episodes 1000
+python main.py --mode test --device auto --seed 44 --eval-set holdout --checkpoint artifacts/weights/exp04/seed44.pth
 ```
 
-Test only (loads checkpoint from `config.yaml` paths unless `--checkpoint` is set):
+`--checkpoint` selects the weights. `--seed` sets the agent seed, and `--eval-set` selects the reset seeds. Each test writes `test_summary.json` and `trajectories.npz` under `results/runs/<timestamp>_test/`. The [experiment records](artifacts/README.md) explain how to recompute the comparison from the published tables. Running all 15 policies again would require 14 additional checkpoints.
+
+### Watch or replay
+
+The demonstration uses Experiment 4, training seed 44, chosen on the development set before final testing. The [comparison video](artifacts/comparison.mp4) puts the baseline on the left and the selected policy on the right. Both use training seed 44 and the first three holdout scenes. The earlier finisher stays on its last frame until the other policy finishes.
+
+The repository includes [baseline](artifacts/replay/exp01/) and [final](artifacts/replay/exp04/) action traces. Replay them in a desktop window without loading either model.
 
 ```bash
-python main.py --mode test --checkpoint checkpoints/dqn_lunar_lander.pth
+python main.py --mode replay --run artifacts/replay/exp01 --compare-run artifacts/replay/exp04
 ```
 
-Visualize a trained policy with live rendering and automatic mp4 export:
+Press **R** to replay, **L** to loop, **Space** to pause and **Left/Right** to change scenes at any time. **Up/Down** adjusts speed and **Esc** exits.
+
+To export a fresh MP4 of the first three development scenes without opening a window, run the following command. The video is saved under `results/runs/<timestamp>_visualize/results/visualization_rollout.mp4`.
 
 ```bash
-python main.py --mode visualize --checkpoint results/runs/<your_run>/checkpoints/seedcmp_seed42.pth
+python main.py --mode visualize --device auto --seed 44 --checkpoint artifacts/weights/exp04/seed44.pth --first-seed 1500001 --vis_episodes 3 --render_mode rgb_array
 ```
 
-By default, `visualize` runs 10 greedy episodes, opens the Box2D window with `render_mode: human`, and also saves one concatenated mp4 containing all displayed episodes.
-
-Skip the long hyperparameter sweep:
+### Train a new policy (optional)
 
 ```bash
-python main.py --mode full --no_hyperexp
+python main.py --mode quick --device auto --seed 44
 ```
 
-Override a few knobs without editing YAML:
+This trains one policy using the current Experiment 4 defaults and evaluates it on the development set. A new training run can produce different weights. `--mode seedcmp` uses all five configured training seeds. `--mode train` skips evaluation. Keep the holdout separate from model selection.
 
-```bash
-python main.py --mode train --env_id LunarLander-v3 --lr 5e-4 --episodes 500
-```
+A quick run saves `checkpoints/dqn_lunar_lander.pth` inside `results/runs/<timestamp>_quick/` alongside `training_history.json`, `test_summary.json`, `trajectories.npz` and a `results/` folder for plots. To evaluate the new policy, pass the full path to its weights with `--checkpoint`. The default test path, `checkpoints/dqn_lunar_lander.pth` at the repository root, is separate from each run's output.
 
-## Outputs
+## Historical material
 
-Each run writes outputs into a new timestamped folder under `results/runs/`.
-You can rename the run folder afterwards to label good experiments.
-Project configs and CLI examples use **relative paths** (for example `results/...` or `checkpoints/...`) rather than machine-specific absolute paths, so the same commands work after moving the repo to another machine.
+The [course report](NeurReps_2024_Template/pmlr-sample.pdf) and [historical log](log.md) record **231.46** for Experiment 3 across five training seeds and 100 evaluation scenes per seed. Those scenes overlapped training reset seeds and informed development. The newer holdout evaluation used 200 different scenes per seed. The log's `buffer100` refers to extra training episodes after reaching the target.
 
-Figures are written under `<run>/results/`:
-
-- `training_rewards.png`
-- `test_rewards.png`
-- `hyperparameter_results.png` (full mode unless `--no_hyperexp`)
-- `visualization_rollout.mp4` (`--mode visualize`, default filename controlled by `visualization.video_filename`)
-
-Weights are written under `<run>/checkpoints/` (default filename from `config.yaml`).
-
-## Notes
-
-- Default `env_id` is `LunarLander-v3` (required by current Gymnasium; PDF text may still say v2 — note this in your report).
-- Default `device` in `config.yaml` is `cuda:0` (first GPU). Previously `auto` picked CPU when `torch.cuda.is_available()` was false (e.g. CPU-only PyTorch or missing drivers). Use `device: cpu` or `--device cpu` if no GPU; use `auto` to prefer GPU when available without hard-coding an index.
-- Solved criterion (per assignment): average score ≥ 200 over 100 consecutive episodes (evaluation uses `evaluation.n_episodes`).
-- Training early-stop / `save_mode=best` use a rolling monitor controlled by `training.early_stop_metric`: **`explore`** = `TrainAvg(window)` on ε-greedy returns; **`greedy`** = every `greedy_eval_every` training episodes, run a small greedy-eval batch and track `GreedyAvg(window)`. The default schedule uses `K=1` early, then switches to `K=3` once a short greedy average reaches the upgrade threshold. Early stopping uses `monitor_window`, `early_stop_threshold`, `early_stop_patience`, and `early_stop_min_delta` instead of a fixed post-solve buffer.
-- `training.dueling` toggles a Dueling DQN head: the network splits into a scalar state-value stream and an action-advantage stream, then recombines them as `Q(s, a) = V(s) + (A(s, a) - mean(A(s, ·)))`. This can help when many states have similar action values and only a few actions matter.
-- `training.prioritized_replay` toggles PER. When enabled, replay samples with larger TD error are drawn more often, and importance-sampling weights (`per_beta_start` → `1.0` over `per_beta_frames`) correct the loss to reduce sampling bias. `per_alpha` controls how strongly priorities affect sampling.
-- `training.use_n_step` toggles multi-step TD targets. With `n_step: 3`, the buffer stores 3-step returns before bootstrapping, which can propagate reward information faster than plain 1-step TD.
-- TD loss: `training.loss` is `smooth_l1` (Huber) or `mse`. Optional `training.grad_clip_norm` (>0) applies `clip_grad_norm_` on the local Q-network after each backward.
-- `visualization` controls qualitative policy demos. The default setup runs 10 greedy episodes, displays the environment, and records all episodes into a single mp4 with a small score overlay. This is useful for showing where the learned policy gains or loses reward instead of relying only on scalar metrics.
+[baseline/](baseline/) and [baseline_original/](baseline_original/) are historical snapshots. The current [agent](src/core/dqn_agent.py), [trainer](src/experiments/train.py) and [evaluator](src/experiments/evaluate.py) live under `src/`. The [development batch runner](run_experiments.py) depends on local training archives. The commands above work independently of those archives.
