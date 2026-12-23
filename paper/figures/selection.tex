@@ -1,0 +1,44 @@
+% Exp 4, seed 42. Samples from training_history.json at each check.
+\begin{tikzpicture}[x=1pt,y=1pt,font=\footnotesize\sffamily,text=ink]
+\node[anchor=west,inner sep=0] at (0,146) {\bfseries A\quad Training and validation, seed 42};
+\node[anchor=west,inner sep=0] at (231,146) {\bfseries B\quad Candidate returns, seed 44};
+\begin{scope}[shift={(29,84)},x=.228pt,y=.118pt]
+  \foreach \v in {-400,-200,0,200}{
+    \draw[gridline] (0,\v) -- (800,\v);
+    \node[anchor=east,inner sep=3pt] at (0,\v) {$\v$};}
+  \foreach \v in {0,200,400,600,800}
+    \node at (\v,-620) {\v};
+  \draw[ink!55,thin] (0,-545) -- (800,-545);
+  \draw[steel!72,line width=.75pt] plot coordinates {(20,-169.325) (40,-182.299) (60,-186.262) (80,-293.805) (100,-520.504) (120,-331.262) (140,-114.559) (160,-151.855) (180,-119.286) (200,-107.735) (220,-105.298) (240,-34.954) (260,-78.127) (280,-29.772) (300,-36.551) (320,34.268) (340,-33.661) (360,-24.502) (380,-4.505) (400,81.081) (420,98.785) (440,49.501) (460,197.653) (480,139.969) (500,117.364) (520,205.051) (540,74.006) (560,78.280) (580,129.681) (600,97.567) (620,239.650) (640,249.453) (660,240.225) (680,212.936) (700,217.337) (720,206.715) (740,222.747) (760,241.536) (780,223.778)};
+  \draw[clay,thick,dashed] plot coordinates {(100,-139.684) (120,-135.554) (140,-129.051) (160,-115.795) (180,-100.156) (200,-87.971) (220,-57.613) (240,-46.301) (260,-39.442) (280,-34.548) (300,-26.779) (320,-26.739) (340,-25.338) (360,-14.596) (380,4.291) (400,24.183) (420,49.790) (440,82.619) (460,112.660) (480,134.872) (500,156.944) (520,173.353) (540,188.093) (560,200.884) (580,211.654) (600,220.386) (620,228.022) (640,222.196) (660,222.503) (680,221.755) (700,226.216) (720,226.747) (740,233.869) (760,236.039) (780,234.415)};
+  \draw[pine,line width=1.2pt] plot coordinates {(60,-179.295) (80,-220.789) (100,-333.524) (120,-381.857) (140,-322.108) (160,-199.225) (180,-128.567) (200,-126.292) (220,-110.773) (240,-82.662) (260,-72.793) (280,-47.618) (300,-48.150) (320,-10.685) (340,-11.982) (360,-7.965) (380,-20.889) (400,17.358) (420,58.454) (440,76.456) (460,115.313) (480,129.041) (500,151.662) (520,154.128) (540,132.140) (560,119.112) (580,93.989) (600,101.843) (620,155.633) (640,195.557) (660,243.109) (680,234.205) (700,223.499) (720,212.329) (740,215.600) (760,223.666) (780,229.354)};
+  \draw[clay,densely dotted,thick] (780,-545) -- (780,300);
+  \draw[pine,thin] (760,-545) -- (760,300);
+\end{scope}
+\node[anchor=west,inner sep=0] at (0,130) {Return};
+\node at (123,1) {Training episode};
+\fill[white] (91,28) rectangle (197,63);
+\draw[steel!72,thick] (94,57)--(107,57);
+\node[anchor=west] at (108,57) {8 scenes};
+\draw[pine,very thick] (94,46)--(107,46);
+\node[anchor=west] at (108,46) {3 checks};
+\draw[clay,dashed,thick] (94,35)--(107,35);
+\node[anchor=west] at (108,35) {100 training episodes};
+\node[anchor=west,inner sep=0,text=pine] at (103,130) {Keep 760};
+\node[anchor=west,inner sep=0,text=clay] at (168,130) {Stop 780};
+\draw[gridline] (222,5)--(222,136);
+\foreach \x/\lab in {286/8 scenes,353/30 scenes}{
+  \draw[gridline] (\x,16)--(\x,117);
+  \node at (\x,130) {\lab};}
+\foreach \ep/\a/\b/\col/\weight in {
+  680/261.75/223.50/steel/.85,
+  800/250.07/255.68/pine/1.45,
+  740/245.89/238.74/ink!68/.85}{
+  \pgfmathsetmacro{\ya}{18+2.48*(\a-223)}
+  \pgfmathsetmacro{\yb}{18+2.48*(\b-223)}
+  \draw[\col,line width=\weight pt] (286,\ya)--(353,\yb);
+  \fill[\col] (286,\ya) circle (2.2) (353,\yb) circle (2.2);
+  \node[anchor=east,text=\col] at (283,\ya) {\ep\quad\a};
+  \node[anchor=west,text=\col] at (356,\yb) {\b};}
+\node at (308,1) {Selected 800 \quad Stopped 820};
+\end{tikzpicture}

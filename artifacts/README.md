@@ -1,17 +1,20 @@
 # LunarLander experiment records
 
-The [project README](../README.md) explains how to evaluate the [included checkpoint](weights/exp04/seed44.pth) and replay the comparison. This directory contains summary data for all configurations and recorded actions for three demonstration scenes.
+This directory contains the development and holdout summaries for the [paper (PDF)](../paper/lunarlander.pdf), one [checkpoint](weights/exp04/seed44.pth) and recorded actions for three demonstration scenes. The [project README](../README.md) explains how to evaluate the checkpoint, replay the comparison and build the paper.
 
 ## What you can reproduce
 
 | Task | Files to use |
 | --- | --- |
 | Run Experiment 4, training seed 44, on the 200 holdout scenes | [Model weights](weights/exp04/seed44.pth) and [reference results](holdout/checkpoints.csv) |
-| Recompute the three holdout means and paired differences | [15 checkpoint records](holdout/checkpoints.csv), [group statistics](holdout/summary.csv) and [paired differences](holdout/paired.csv) |
-| Compare the 11 development configurations | [Training settings](debug/training.json), [summary](debug/summary.csv) and [figure](debug/comparison.png) |
+| Compare the 11 development configurations (Table 2) | [Training settings](debug/training.json), [summary](debug/summary.csv) and [development plot](debug/comparison.png) |
+| Recompute holdout means and outcomes (Table 4) | [15 checkpoint records](holdout/checkpoints.csv) and [group statistics](holdout/summary.csv) |
+| Check paired differences and leave-one-seed-out results (Figure 4 and Table 8) | [Paired differences](holdout/paired.csv) and [checkpoint means](holdout/checkpoints.csv) |
 | Replay the baseline and selected policy together | [Baseline traces](replay/exp01/), [final traces](replay/exp04/) and [comparison video](comparison.mp4) |
 
-The holdout table contains one row per evaluated checkpoint. Only the weights for Experiment 4, seed 44, are included. Repeating every rollout would require the other 14 checkpoints. The full training histories and per-episode evaluation logs remain outside the repository.
+The holdout table contains one row per evaluated checkpoint. Only the weights for Experiment 4, seed 44, are included. Repeating every rollout would require the other 14 checkpoints.
+
+The [LaTeX source](../paper/lunarlander.tex) and [TikZ figures](../paper/figures/) reproduce the paper's plots from embedded values. Independently recomputing the candidate rankings and stopping trends (Tables 3 and 7) requires the full training histories. Recomputing the landing diagnostics in Appendix C requires the full holdout trajectories. These archives are outside the repository.
 
 ## Evaluation sets
 
@@ -53,12 +56,16 @@ for exp in ("1", "3", "4"):
 
 For [paired comparisons](holdout/paired.csv), subtract the reference policy's mean from Experiment 4's mean for the same training seed. Average the five differences before rounding. The result is +17.09 against Experiment 1 and +3.43 against Experiment 3. The `positive` column counts training seeds with a positive difference.
 
+To reproduce Table 8, omit one training seed at a time and average the four remaining differences. Against Experiment 3, the result ranges from −1.66 without seed 44 to +9.53 without seed 42.
+
 ### Episode outcomes
 
 - `below_200` counts returns below 200, regardless of how the episode ended.
 - `at_rest` denotes a terminal reward of +100. This can include landings outside the target pad.
 - `body_contact` is inferred from a terminal reward of −100 after checking the horizontal boundary. The recorded outcome cannot identify the precise collision point.
 - `out_of_bounds` and `time_limit` count exits from the horizontal range and episodes truncated by the environment, respectively.
+
+Appendix C examines repeated side thrust during timeouts. In 61 of Experiment 4's 78 timeouts, both legs stayed in contact throughout the final 150 steps and a side engine fired at least once in each 50-step block. Figure 5 compares five policies on reset seed 2,000,139. The replay excerpts below cover different scenes.
 
 ## Training and checkpoint selection
 
@@ -72,7 +79,7 @@ For [paired comparisons](holdout/paired.csv), subtract the reference policy's me
 
 Under [V4](../config.yaml), training episode `i` starts with reset seed `seed + i`, starting at `i = 1`. The budget is 1,000 episodes. The [trainer](../src/experiments/train.py) monitors reset seeds 10,000,001–10,000,008. Starting at episode 500, a three-check mean of at least 200 activates patience. An improvement of more than five points over the reference resets the counter. Six consecutive checks without that improvement stop training.
 
-Each checkpoint's own eight-scene mean determines its rank. The top three compete on reset seeds 11,000,001–11,000,030. The highest 30-scene mean determines the saved weights. For Experiment 4, seed 44, training stopped at episode 820 and the saved policy came from episode 800.
+Each checkpoint's own eight-scene mean determines its rank. The top three compete on reset seeds 11,000,001–11,000,030. The highest 30-scene mean determines the saved weights. In Experiment 4, seed 44, the checkpoint from episode 680 led on eight scenes. After training stopped at episode 820, the 30-scene comparison selected the checkpoint from episode 800 (Figure 2).
 
 Blank cells indicate missing historical records. Training costs refer to the original training run and should be counted once even when the same checkpoint appears in multiple evaluations. Timings depend on the machine and concurrent workloads.
 

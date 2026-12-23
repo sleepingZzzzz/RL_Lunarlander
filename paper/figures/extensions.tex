@@ -1,0 +1,24 @@
+% Paired differences of the 200-scene development means, in seed order.
+\begin{tikzpicture}[x=1pt,y=1pt,font=\sffamily\footnotesize,text=ink]
+\foreach \v in {-60,-40,-20,0,20,40}{
+  \draw[gridline] (215+2.2*\v,16)--(215+2.2*\v,144);
+  \node at (215+2.2*\v,8) {$\v$};}
+\draw[ink!60] (215,16)--(215,144);
+\foreach \x/\heading in {19/Extension,57/Rule,194/Return change on the same training seed,338/Mean,376/Wins}
+  \node[font=\sffamily\bfseries\footnotesize] at (\x,154) {\heading};
+\newcommand{\pairrow}[8]{%
+  \node[anchor=west,inner sep=0] at (1,#1) {#2};
+  \node[text=#4] at (57,#1) {\bfseries #3};
+  \foreach \v [count=\idx] in {#5}{
+     \filldraw[draw=white,fill=#4!68,line width=.35pt] (215+2.2*\v,#1+1.65*\idx-5) circle (2.45);}
+  \node[diamond,fill=#4,draw=white,inner sep=0pt,minimum size=7.3pt] at (215+2.2*#6,#1) {};
+  \node[anchor=east,text=#4] at (356,#1) {$#7$};
+  \node at (376,#1) {#8};}
+\pairrow{136}{Dueling}{V3}{steel}{-58.467,14.844,-8.653,-2.546,12.504}{-8.464}{-8.46}{2/5}
+\pairrow{119}{Dueling}{V4}{pine}{-17.963,-0.542,-29.601,13.747,27.632}{-1.346}{-1.35}{2/5}
+\pairrow{98}{3-step}{V3}{steel}{-28.655,14.269,8.453,-7.299,5.820}{-1.482}{-1.48}{3/5}
+\pairrow{81}{3-step}{V4}{pine}{-26.086,-8.722,-18.730,26.940,36.320}{1.945}{+1.94}{2/5}
+\pairrow{60}{PER}{V3}{steel}{-28.342,28.317,-50.171}{-16.732}{-16.73}{1/3}
+\pairrow{43}{PER}{V4}{pine}{6.389,-3.293,-22.071,-8.005,30.953}{0.795}{+0.79}{2/5}
+\pairrow{26}{PER}{V4}{pine}{6.389,-3.293,-22.071}{-6.325}{-6.33}{1/3}
+\end{tikzpicture}

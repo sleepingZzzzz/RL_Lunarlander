@@ -4,7 +4,7 @@ This project trains a Double DQN agent to land between two flags in Gymnasium’
 
 The selected configuration, **Experiment 4**, averaged **236.64** on held-out scenes across five training seeds. The original baseline averaged **219.55**. The repository includes [one checkpoint for inference](artifacts/weights/exp04/seed44.pth) and [results for all 15 tested policies](artifacts/holdout/checkpoints.csv).
 
-[Final policy video](display.mp4) · [Side-by-side replay](artifacts/comparison.mp4) · [Experiment records](artifacts/README.md) · [Original course report (PDF)](NeurReps_2024_Template/pmlr-sample.pdf)
+[Paper (PDF)](paper/lunarlander.pdf) · [LaTeX source](paper/) · [Final policy video](display.mp4) · [Side-by-side replay](artifacts/comparison.mp4) · [Experiment records](artifacts/README.md)
 
 ## Final evaluation
 
@@ -30,6 +30,8 @@ The baseline selected weights using exploratory training returns and allowed up 
 
 1. **When to stop training.** Every 20 episodes, evaluate the greedy policy on eight fixed validation scenes. A rolling mean over three checks activates patience once training has reached 500 episodes and the mean reaches 200. Six checks without an improvement of more than five points trigger stopping. Training ends after at most 1,000 episodes.
 2. **Which checkpoint to keep.** Rank individual checkpoints by their own eight-scene means. Evaluate the top three on 30 separate scenes and keep the highest-scoring checkpoint for each training seed.
+
+The 30-scene comparison changed the winner in **14 of 25 runs** across Experiments 4–8. In 23 runs, the selected checkpoint preceded the stopping episode. The median gap across all 25 runs was 120 episodes. The discarded checkpoints were never evaluated on the holdout set, so the effect of re-ranking on test return remains unknown.
 
 The development set used another 200 scenes per checkpoint. Experiment 4 had the highest average return across the 11 configurations. It uses a Q-network with two hidden layers of 256 units each, one-step Double DQN targets, uniform replay and mean squared error without gradient clipping. Its five runs averaged 804 training episodes, compared with 713 for the baseline and 818 for the course model.
 
@@ -94,8 +96,21 @@ This trains one policy using the current Experiment 4 defaults and evaluates it 
 
 A quick run saves `checkpoints/dqn_lunar_lander.pth` inside `results/runs/<timestamp>_quick/` alongside `training_history.json`, `test_summary.json`, `trajectories.npz` and a `results/` folder for plots. To evaluate the new policy, pass the full path to its weights with `--checkpoint`. The default test path, `checkpoints/dqn_lunar_lander.pth` at the repository root, is separate from each run's output.
 
+## Paper
+
+[Early Stopping and Checkpoint Selection in Double DQN for LunarLander: A Multi-Seed Empirical Study](paper/lunarlander.pdf) is a preprint. Section 5 compares the training protocols and algorithmic extensions. Appendices B and C examine early stopping, sensitivity to individual training seeds and landing behavior on the same terrain.
+
+To rebuild the paper with a LaTeX distribution that includes `latexmk`, BibTeX and TikZ, run the following from the repository root.
+
+```bash
+cd paper
+latexmk -pdf "-outdir=../results/paper-build" lunarlander.tex
+```
+
+The output is `results/paper-build/lunarlander.pdf` relative to the repository root. The [TikZ figures](paper/figures/) include their plotting data, so compilation requires no model weights or training archives.
+
 ## Historical material
 
-The [course report](NeurReps_2024_Template/pmlr-sample.pdf) and [historical log](log.md) record **231.46** for Experiment 3 across five training seeds and 100 evaluation scenes per seed. Those scenes overlapped training reset seeds and informed development. The newer holdout evaluation used 200 different scenes per seed. The log's `buffer100` refers to extra training episodes after reaching the target.
+The [original course report (PDF)](NeurReps_2024_Template/pmlr-sample.pdf) and [historical log](log.md) record **231.46** for Experiment 3 across five training seeds and 100 evaluation scenes per seed. Those scenes overlapped training reset seeds and informed development. The newer holdout evaluation used 200 different scenes per seed. The log's `buffer100` refers to extra training episodes after reaching the target.
 
 [baseline/](baseline/) and [baseline_original/](baseline_original/) are historical snapshots. The current [agent](src/core/dqn_agent.py), [trainer](src/experiments/train.py) and [evaluator](src/experiments/evaluate.py) live under `src/`. The [development batch runner](run_experiments.py) depends on local training archives. The commands above work independently of those archives.

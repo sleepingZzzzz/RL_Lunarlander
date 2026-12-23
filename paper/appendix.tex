@@ -1,0 +1,199 @@
+\section{Reproduction details and training cost}
+\label{app:setup}
+
+\paragraph{Software and hardware.}
+The V4 runs used Windows 11, Python 3.12.12, PyTorch 2.7.1 with CUDA 11.8, NumPy 2.2.6, Gymnasium 1.3.0 and Box2D 2.3.10 on an NVIDIA GeForce RTX 4080 Laptop GPU. The archived runs and their newer evaluations have separate provenance. We used the saved training configurations to identify historical policies and checked the identity of the held-out checkpoints against their recorded SHA-256 digests. Greedy evaluation used one observation at a time. Small numerical differences between devices can change a near-tied greedy action.
+
+\begin{table}[htb]
+\centering
+\caption{Reset schedules. All intervals include both endpoints. The same evaluation scenes were shared across eligible policies within a row. The historical panel is excluded from the new comparisons.}
+\label{tab:seeds}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lll@{}}
+\toprule
+Use & Reset seed or range & Unit of comparison\\
+\midrule
+V4 training & $s+i$, episode $i=1,\ldots,1000$ at most & One behavior trajectory\\
+V4 validation & 10,000,001--10,000,008 & One checkpoint every 20 episodes\\
+V4 selection & 11,000,001--11,000,030 & Three finalists within a run\\
+Development & 1,500,001--1,500,200 & 53 policies across 11 configurations\\
+Holdout & 2,000,001--2,000,200 & 15 policies across 3 configurations\\
+Historical & 43--142 & Original course comparisons\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{Learning details.}
+The dueling head returns $V(s)+A(s,a)-\frac{1}{4}\sum_{a'}A(s,a')$ using linear heads on the shared representation. The three-step target replaces $r_t$ in Equation~\ref{eq:target} with $\sum_{k=0}^{h-1}\gamma^k r_{t+k}$, evaluates the next action at $s_{t+h}$ and uses $\gamma^h$, where $h\leq3$ shortens at episode boundaries. V4 flushes partial transitions at either boundary and masks the bootstrap only on termination. Its greedy action path consumes no random draw for exploration.
+
+For V4 PER, updated priorities are $p_i=|\delta_i|+10^{-5}$, where $\delta_i$ is the temporal-difference error. We sample without replacement using probabilities proportional to $p_i^{0.6}$. For buffer size $N$ and normalized probability $P_i$, the loss weight is $(NP_i)^{-\beta}$ divided by the largest weight in the minibatch. The exponent increases linearly from 0.4 to 1 over 50,000 sampling calls. These are approximate importance weights for sampling without replacement.
+
+\begin{table}[htb]
+\centering
+\caption{Mean cost per V4 run over five seeds. Steps are rounded to the nearest whole step. Total minutes include training, validation and finalist comparison. The two 200-scene evaluations are separate.}
+\label{tab:compute}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Experiment & Training steps & Validation & Selection & Internal eval. (s) & Total (min)\\
+\midrule
+4\quad MSE & 392,527 & 196,872 & 31,953 & 147.5 & 15.1\\
+5\quad SL+C & 363,323 & 202,215 & 31,364 & 158.8 & 15.3\\
+6\quad Dueling & 341,537 & 187,057 & 34,752 & 119.5 & 10.6\\
+7\quad 3-step & 307,624 & 159,687 & 28,898 & 55.4 & 5.5\\
+8\quad PER & 338,872 & 180,727 & 35,330 & 199.0 & 37.8\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+The V4 runs used 8,719,412 training steps and 5,444,275 additional steps for validation and selection. Summed rollout times were 51.3 minutes for the 10,600 development episodes and 9.0 minutes for the 3,000 held-out episodes. These figures exclude the cost of training the historical policies.
+
+\paragraph{Code and data availability.}
+The repository includes training settings, development summaries, the 15 held-out policy means, outcome counts, paired differences and replay excerpts. The distributed checkpoint is \ex{4}, seed 44. The summaries suffice to reconstruct Table~\ref{tab:holdout}. Repeating all rollouts or reconstructing full training curves requires additional weights or local histories.\\
+\studyrepo
+
+\clearpage
+\section{Stopping and sensitivity to the training seed}
+\label{app:stop}
+
+\paragraph{Local recovery at the stopping point.}
+The sole run to reach the 1,000-episode cap was \ex{5}, seed 45. For the other 24 runs, we asked whether the final $k$ values of $m_j$ were strictly increasing. The counts were 5, 5 and 0 for $k=3,4,5$. Adjacent trend values share two validation scores. Four rising values cover 60 training episodes and provide a descriptive measure of local recovery, with no assumption of independent observations.
+
+\begin{table}[htb]
+\centering
+\caption{The five patience stops with four rising trend values. The last column gives the reference plus five. Resetting patience required strictly exceeding this value.}
+\label{tab:recovery}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrr@{}}
+\toprule
+Exp. & Seed & Selected & Stop & Trend 60 episodes earlier & Final trend & Threshold\\
+\midrule
+4 & 42 & 760 & 780 & 212.33 & 229.35 & 248.11\\
+6 & 43 & 500 & 660 & 203.04 & 219.94 & 226.85\\
+6 & 44 & 580 & 620 & 210.49 & 219.21 & 229.45\\
+6 & 46 & 820 & 940 & 200.83 & 244.20 & 257.48\\
+7 & 44 & 580 & 620 & 193.14 & 214.13 & 247.22\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+For \ex{4}, seed 42, patience began at episode 660 with $b=243.11$. The final four eight-scene means were 206.72, 222.75, 241.54 and 223.78. The corresponding smoothed values were 212.33, 215.60, 223.67 and 229.35. The last raw observation fell even as the trend rose. We cannot tell from this trace whether more training would have led to a better policy.
+
+Four of the 25 winners preceded the activation of patience. Two even preceded the 500-episode minimum for activation, at episodes 360 and 420. The difference between selection and stopping is observable only after seeing later checkpoints. It does not measure training that could have been skipped prospectively.
+
+\paragraph{Paired returns.}
+Table~\ref{tab:leave} gives the inputs to Figure~\ref{fig:paired}. For a paired mean difference $\bar D$ over five training seeds and individual difference $D_s$, omitting seed $s$ gives $(5\bar D-D_s)/4$. The five reduced samples overlap. The range measures sensitivity to the choice of seeds.
+
+\begin{table}[htb]
+\centering
+\caption{Held-out returns by training seed. Each of the first three numerical columns averages 200 scenes. The last two columns give the mean difference over the four remaining seed pairs. Calculations use unrounded returns.}
+\label{tab:leave}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{Mean return for listed seed} & \multicolumn{2}{c}{Difference omitting listed seed}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-6}
+Seed & Exp.~1 & Exp.~3 & Exp.~4 & Exp.~4 minus 1 & Exp.~4 minus 3\\
+\midrule
+42 & 234.02 & 256.45 & 235.45 & $+21.00$ & $+9.53$\\
+43 & 233.26 & 216.22 & 235.46 & $+20.81$ & $-0.53$\\
+44 & 228.20 & 235.64 & 259.41 & $+13.56$ & $-1.66$\\
+45 & 218.15 & 222.05 & 201.40 & $+25.54$ & $+9.44$\\
+46 & 184.12 & 235.69 & 251.46 & $+4.52$ & $+0.34$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Seed 46 accounts for much of the baseline gap because its baseline policy averaged only 184.12. By contrast, leaving out seed 45 removes the selected configuration's weakest policy. Reporting both cases preserves the costs as well as the benefits of training variability.
+
+\clearpage
+\section{Landing diagnostics on the held-out set}
+\label{app:behavior}
+
+\begin{figure}[htb]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/scene}\unskip}
+\caption{Five policies from \ex{4} on reset seed 2,000,139. Paths show normalized body position up to first leg contact, with markers at contact. Shading marks the horizontal extent of the pad. The table gives the full flight duration. The asterisk marks an inferred body collision. Each orange tick represents one side-engine command in the final 150 steps of the timed-out flight.}
+\label{fig:case}
+\end{figure}
+
+\paragraph{How we chose the example.}
+We looked for scenes in which the five policies produced all three outcomes of interest, namely rest, an inferred collision and a timeout with repeated side thrust while grounded. Two of 200 reset seeds qualified, 2,000,139 and 2,000,197. Figure~\ref{fig:case} shows the lower index. This retrospective example illustrates the behaviors. The full set supplies their frequencies.
+
+The policy trained with seed 44 made first contact on step 318 and came to rest 41 steps later. Seed 45 made first contact at $x=0.503$ with a body angle of about $25.3^\circ$ and ended five steps later. Seed 46 first touched inside the pad at step 215, yet still fired a side engine on 75 of the last 150 steps. The trajectories record neither the point on the terrain that struck the body nor the forces at impact.
+
+\paragraph{Sensitivity to the side-thrust definition.}
+For a window of $w$ actions, we require both leg flags to be active in the $w+1$ observations spanning those actions, including the final state. We partition the actions into non-overlapping blocks of 50. Each block must contain at least one left or right engine command. Table~\ref{tab:thrust} also shows an alternative definition requiring at least 75 side-engine commands over the last 150 grounded steps, irrespective of their distribution across blocks.
+
+\begin{table}[htb]
+\centering
+\caption{Timeouts with repeated side thrust per 1,000 held-out flights, by observation window. The last column changes the frequency criterion while retaining the 150-step contact requirement.}
+\label{tab:thrust}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Experiment & All timeouts & 100 steps & 150 steps & 200 steps & At least 75 of 150\\
+\midrule
+1\quad Baseline & 133 & 86 & 85 & 84 & 65\\
+3\quad Course & 155 & 109 & 108 & 107 & 30\\
+4\quad Selected & 78 & 61 & 61 & 61 & 49\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+The window length had little effect on the counts. Requiring frequent side thrust changed the ordering of the course and selected policies. A policy can issue occasional corrections throughout the interval without firing on half the steps. The distinction is relevant when interpreting prolonged engine activity in a replay.
+
+\paragraph{Variation in contact position.}
+For the five policies of \ex{4} in seed order, first contact occurred outside the flags in 35, 30, 3, 87 and 12 of 200 flights. Seed 45 alone accounted for 87 of 167 such cases. Its off-center contact rate was 43.5\%, compared with 10.0\% over the other four policies combined. This variation also helps explain why the single demonstration policy, seed 44, gives an incomplete picture of the configuration.
+
+\clearpage
+\section{Development scores and historical comparisons}
+\label{app:history}
+
+\begin{table}[htb]
+\caption{Development return by training seed. Each cell averages 200 greedy episodes. Missing entries denote unavailable V3 PER runs. Rows give the inputs for the paired comparisons in Figure~\ref{fig:extensions}.}
+\label{tab:devseeds}
+\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrr@{}}
+\toprule
+Exp. & Configuration & 42 & 43 & 44 & 45 & 46\\
+\midrule
+1 & V2 MSE & 242.44 & 232.81 & 233.69 & 208.75 & 196.69\\
+2 & V2 SL+C & 224.60 & 204.33 & 218.86 & 235.54 & 197.31\\
+3 & V3 SL+C & 258.37 & 215.69 & 239.88 & 219.70 & 240.34\\
+4 & V4 MSE & 241.55 & 240.45 & 257.09 & 215.11 & 252.52\\
+5 & V4 SL+C & 243.40 & 224.58 & 246.98 & 232.60 & 224.46\\
+6 & V4 Dueling & 225.44 & 224.04 & 217.38 & 246.35 & 252.09\\
+7 & V4 3-step & 217.32 & 215.86 & 228.25 & 259.54 & 260.78\\
+8 & V4 PER & 249.79 & 221.28 & 224.91 & 224.60 & 255.41\\
+9 & V3 Dueling & 199.91 & 230.54 & 231.22 & 217.15 & 252.85\\
+10 & V3 3-step & 229.72 & 229.96 & 248.33 & 212.40 & 246.16\\
+11 & V3 PER & 230.03 & 244.01 & 189.71 & -- & --\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{Comparing extension effects.}
+For each training seed we can subtract the V3 extension difference from the corresponding V4 difference. For example, the contrast for three-step returns is $(u_{7s}-u_{5s})-(u_{10s}-u_{3s})$. The resulting means are $+7.12$ for dueling and $+3.43$ for three-step returns across five seeds. For PER the contrast is $+10.41$ over the three available common seeds. A positive contrast can arise from a smaller loss. For example, the dueling head lowered the mean in both protocols. These contrasts do not identify a causal interaction with any single change to the training code.
+
+\paragraph{Why the original scores differ.}
+The earlier course report used 100 greedy episodes per training seed on reset seeds 43--142. Those scenes overlapped training and informed development. The original mean across five seeds was 225.66 for \ex{1} and 231.46 for \ex{3}. Re-evaluating the same weights on new scenes changes the estimated returns. We use the original values only to document the development history. In particular, the baseline's additional 100 episodes were a post-threshold training allowance. Both policies already used experience replay.
+
+\begin{table}[htb]
+\centering
+\caption{Archived course comparison using training seed 42 and the historical 100-scene panel. Here SD describes variation across scenes for one policy, unlike the across-seed SD in Tables~\ref{tab:matrix} and~\ref{tab:holdout}.}
+\label{tab:course}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+V3 setting & Discount & Batch & Training episodes & Scene mean $\pm$ SD\\
+\midrule
+Default & 0.99 & 64 & 850 & $255.16\pm43.64$\\
+Higher discount & 1.00 & 64 & 570 & $255.22\pm45.91$\\
+Larger batch & 0.99 & 128 & 800 & $219.75\pm83.82$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{Exploratory sweep.}
+The course study also varied one setting at a time over learning rates $\{10^{-4},5\times10^{-4},10^{-3}\}$, discounts $\{0.95,0.99,1\}$ and batch sizes $\{32,64,128\}$. The three panels shared a default run and used a 500-episode budget per setting. These learning curves and the single-seed comparison above informed the choice of defaults. They supply no additional independent seeds for the present study.

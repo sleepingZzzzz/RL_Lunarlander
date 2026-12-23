@@ -1,0 +1,19 @@
+% The score enters two rules in parallel. A checkpoint can qualify before
+% the minimum episode count for patience is reached.
+\begin{tikzpicture}[x=1pt,y=1pt,font=\sffamily\footnotesize,
+    box/.style={rounded corners=2pt,minimum height=37pt,align=center,inner sep=3pt},
+    pathline/.style={-Stealth,line width=.75pt,draw=ink!80}]
+\node[box,fill=ink,text=white,minimum width=100pt] (val) at (51,52)
+  {\textbf{Every 20 episodes}\\8 fixed scenes\\Greedy mean $v_j$};
+\node[box,draw=steel,fill=steel!6,minimum width=135pt] (stop) at (194,84)
+  {\textbf{When to stop}\\Mean of the last 3 checks\\Patience or episode cap};
+\node[box,draw=pine,fill=pine!6,minimum width=135pt] (keep) at (194,20)
+  {\textbf{Which policies to keep}\\Rank by individual $v_j$\\Retain the top 3};
+\node[box,fill=pine,text=white,minimum width=103pt] (select) at (336,52)
+  {\textbf{After training}\\30 new shared scenes\\Pick the highest mean};
+\draw[pathline] (val.east) -- (114,52) |- (stop.west);
+\draw[pathline] (114,52) |- (keep.west);
+\draw[pathline] (stop.east) -| (336,70.5);
+\draw[pathline] (keep.east) -| (336,33.5);
+\fill[ink] (114,52) circle (1.45);
+\end{tikzpicture}

@@ -1,0 +1,312 @@
+% Build in this directory with: latexmk -pdf lunarlander.tex
+% All plots are native TikZ. No weights or private run directories are needed.
+\documentclass{article}
+\PassOptionsToPackage{numbers,sort&compress}{natbib}
+\usepackage[preprint]{neurips_2026}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amsfonts,booktabs,microtype,graphicx,xcolor,tikz}
+\usetikzlibrary{arrows.meta,shapes.geometric}
+\usepackage{hyperref}
+\usepackage{url}
+\definecolor{ink}{HTML}{183248}
+\definecolor{pine}{HTML}{006D62}
+\definecolor{steel}{HTML}{345D9B}
+\definecolor{clay}{HTML}{A84F19}
+\definecolor{redbrown}{HTML}{A12D42}
+\definecolor{paleink}{HTML}{8493A6}
+\tikzset{gridline/.style={draw=ink!17,line width=.4pt}}
+\hypersetup{colorlinks=true,linkcolor=ink,citecolor=pine,urlcolor=steel,
+  pdftitle={Early Stopping and Checkpoint Selection in Double DQN for LunarLander: A Multi-Seed Empirical Study},
+  pdfauthor={Xiangyun Xiao}}
+\newcommand{\ex}[1]{Exp.~#1}
+\newcommand{\studyrepo}{\url{https://github.com/sleepingZzzzz/RL_Lunarlander}}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi: #1}}
+\title{Early Stopping and Checkpoint Selection in\\
+Double DQN for LunarLander:\\A Multi-Seed Empirical Study}
+\author{Xiangyun Xiao\\
+South China University of Technology\\
+\texttt{xiaoxy79@gmail.com}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A moving average can indicate when learning has stalled, yet the score at its peak combines returns from several different policies. Which policy should a training run keep? We study this question in discrete LunarLander using Double DQN. Our protocol monitors the greedy policy on eight fixed scenes, uses a smoothed score to stop training, and compares three individual checkpoints on 30 separate scenes. Across 25 runs, this second evaluation changed the winner 14 times. The selected checkpoint preceded the stopping point in 23 runs. We compared 11 configurations on a development set, then evaluated three configurations on 200 held-out scenes per training seed. Across five seeds, the selected configuration averaged 236.64, compared with 219.55 for an exploratory-return baseline and 233.21 for an earlier greedy protocol. The smaller advantage changed sign when we omitted individual seeds. The selected configuration also timed out less often but produced more inferred body collisions. These results show how checkpoint decisions and landing behavior vary across runs, while leaving the isolated effect of re-ranking on test return unresolved.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Consider a lander that improves for several hundred episodes, then alternates between controlled descents and hard landings. A running average of returns smooths out these fluctuations. If we save the weights at the peak of that average, however, most of the returns that justified the choice came from earlier weights. The particular policy we take away from training may never have earned the score assigned to it.
+
+An earlier version of our Double DQN agent introduced a second mismatch. It chose checkpoints by the returns collected during $\epsilon$-greedy exploration, but we wanted to use the final policy greedily. Even late in training, one exploratory thrust near touchdown can change the outcome of an entire flight. Measuring greedy performance directly addresses that mismatch. It still leaves the problem of deciding how many landings to observe before trusting a ranking.
+
+We investigate three questions on \texttt{LunarLander-v3}. \textbf{RQ1.} How often do a stopping rule and a separate checkpoint comparison identify different points in training? \textbf{RQ2.} Do changes to the loss, network, replay sampler or return horizon yield consistent gains across training protocols? \textbf{RQ3.} Does the configuration chosen on development scenes retain its advantage on new scenes, and how do its flights end?
+
+We implement separate rules for stopping and selection, compare 53 trained policies under a common evaluator, and trace outcomes back to individual seeds and actions. The distinction matters in practice. For the policy released with this study, the leading checkpoint during training came from episode 680, the selected checkpoint came from episode 800, and training ended at episode 820.
+
+\section{Background and Related Work}
+\label{sec:background}
+
+\subsection{Value estimation with Double DQN}
+DQN combines a neural action-value function with experience replay and a target network \citep{dqn}. Replay allows a transition to contribute to multiple updates. A slowly changing target network limits how quickly the regression target moves. Double DQN \citep{double} uses the online network to select the next action and the target network to estimate its value. For a transition $(s_t,a_t,r_t,s_{t+1})$, the one-step target is
+\begin{equation}
+  y_t = r_t + \gamma (1-d_t)\,
+  Q_{\bar\theta}\!\left(s_{t+1},\arg\max_a Q_\theta(s_{t+1},a)\right).
+  \label{eq:target}
+\end{equation}
+Here $\theta$ denotes the online weights, $\bar\theta$ the target weights and $d_t$ the indicator that bootstrapping should stop. Training moves $Q_\theta(s_t,a_t)$ toward $y_t$. At evaluation time, the greedy policy selects the action with the highest online value.
+
+\subsection{Changes to the learner}
+A dueling head estimates a shared state value and action-specific advantages \citep{duel}. This decomposition may help when several actions have similar consequences. Prioritized experience replay (PER) samples more often from transitions with large temporal-difference errors \citep{per}. A multi-step target passes information from later rewards back through several transitions in one update. Rainbow studied combinations of these ideas in Atari \citep{rainbow}. Here we introduce each extension separately to ask whether its observed effect persists when the checkpoint rule changes.
+
+We also compare two regression settings. Mean squared error (MSE) gives large residuals substantial influence. Smooth L1 grows linearly outside its quadratic region, and gradient norm clipping limits the size of the gradient passed to the optimizer. Because the experiments change these two controls together, we treat them as one setting throughout.
+
+\subsection{Evaluation and selection}
+Random initialization, exploration and implementation details can change deep reinforcement learning results \citep{henderson,patterson}. With few runs, a point estimate can conceal large variation \citep{agarwal}. We therefore report individual paired differences as well as means. A separate issue arises when many candidates compete on noisy scores. The maximum can reflect favorable evaluation conditions, even when each candidate's score is reasonable in isolation \citep{cawley}. This motivates reserving scenes for the final comparison and keeping a record of how the candidate ranking changes.
+
+\section{Training and Checkpoint Selection}
+\label{sec:method}
+
+\subsection{Base agent}
+A network with two fully connected layers of 256 ReLU units maps the eight observations to four action values. The agent stores up to $10^5$ transitions. Once a minibatch is available, it updates every fourth environment step using 64 samples and Adam \citep{adam} with learning rate $5\times10^{-4}$. We use $\gamma=0.99$ and update the target after each optimizer step as $\bar\theta\leftarrow 0.999\bar\theta+0.001\theta$. Exploration starts at $\epsilon=1$, decays by a factor of $0.995$ per episode and has a floor of $0.01$. Each run allows at most 1,000 episodes of up to 1,000 steps each.
+
+\subsection{Three training protocols}
+We retain the version labels from the experiment records (Table~\ref{tab:protocols}). V2 tracks the last 100 exploratory returns. After their mean reaches 200 it allows up to 100 further episodes, regardless of progress, and keeps the weights at the highest running mean.
+
+\begin{table}[tbh]
+\caption{Training protocols. A check in V3 or V4 measures a greedy policy without updating its weights. All three protocols share the same maximum episode count.}
+\label{tab:protocols}
+\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llll@{}}
+\toprule
+Decision & V2 baseline & V3 course protocol & V4 fixed validation\\
+\midrule
+Monitor & Training return & 1 or 3 new scenes & 8 fixed scenes\\
+Frequency & Every episode & Every 10 episodes & Every 20 episodes\\
+Trend & 100 episodes & 20 checks & 3 checks\\
+After threshold & 100 extra episodes & 80-episode patience & 6-check patience\\
+Checkpoint & Peak trend & Peak trend & Top 3 by own score\\
+Final comparison & None & None & 30 shared scenes\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+V3 evaluates the greedy policy every ten episodes on changing scenes. Each check uses one scene, or three if the preceding ten checks average at least 150. The mean of 20 checks scores the checkpoint and activates patience at 200. Gains of more than three points reset an 80-episode patience period.
+
+\subsection{Validation-based early stopping}
+\label{sec:stop}
+A single strong V3 check can contribute to 20 successive rolling means, each associated with different weights. V4 separates the score of the current policy from the signal used to stop training. It also holds the terrain and initial conditions fixed across checks by resetting the same eight scenes each time.
+
+Let $R(\theta,z)$ denote the undiscounted return of the greedy policy with weights $\theta$ on reset seed $z$. At episode $20j$, we evaluate checkpoint $\theta_j$ on the validation set $V$ and compute
+\begin{equation}
+ v_j = \frac{1}{8}\sum_{z\in V} R(\theta_j,z),
+ \qquad m_j = \frac{v_{j-2}+v_{j-1}+v_j}{3}\quad(j\geq 3).
+ \label{eq:monitor}
+\end{equation}
+At the first check with $20j\geq500$ and $m_j\geq200$, we initialize a reference $b=m_j$ and a counter $c=0$. Thereafter, if $m_j>b+5$, we set $b=m_j$ and reset $c$ to zero. Otherwise we increment $c$. Training ends when $c=6$ or the episode budget runs out. A drop below 200 leaves the counter active. Training returns remain available for diagnosis.
+
+\subsection{Two-stage checkpoint selection}
+\label{sec:select}
+We keep copies of the three checkpoints with the highest individual $v_j$ throughout training, including checks before episode 500. This allows an early peak to survive a later decline. After the run ends, the three candidates face a common set $S$ of 30 further scenes. If $C$ contains the candidate indices, the selected index is
+\begin{equation}
+ j^\star=\arg\max_{j\in C}\ \frac{1}{30}\sum_{z\in S} R(\theta_j,z).
+ \label{eq:choose}
+\end{equation}
+Only these three checkpoints incur the larger evaluation cost. In an 800-episode run, for example, the agent completes 40 checks, or 320 validation flights, followed by 90 selection flights. Evaluating all 40 checkpoints on the second set would require 1,200 additional flights. The shortlist saves those comparisons at the risk of excluding a strong policy that happened to perform poorly on $V$.
+
+\begin{figure}[htb]
+\centering
+\input{figures/protocol}
+\caption{Two decisions from the same validation scores. The upper branch controls the duration of training. The lower branch preserves individual policies. The final comparison starts only after training stops.}
+\label{fig:rule}
+\end{figure}
+
+\section{Experimental Design}
+\label{sec:design}
+
+\subsection{Environment and implementation}
+In Gymnasium's discrete \texttt{LunarLander-v3} \citep{gym}, the agent observes horizontal and vertical position and velocity, body angle, angular velocity and two leg-contact flags. It chooses between coasting, firing the main engine and firing either side engine. The target lies between two flags. Shaped rewards reflect the descent and control effort, so two flights that end at rest can earn different returns.
+
+We re-evaluated 28 archived policies trained under V2 or V3 and trained 25 policies under V4. V4 also changed the implementation. The older learner suppressed bootstrapping on both termination and truncation. V4 treats the time limit as an external cutoff \citep{timelimits}, retaining the bootstrap term in Equation~\ref{eq:target} at a truncation. It also skips the random exploration draw during greedy evaluation and avoids maintaining replay priorities when uniform sampling is active. These differences matter when interpreting protocol comparisons.
+
+\subsection{Experimental matrix}
+\label{sec:matrix}
+Experiments 1--5 compare the stopping rules and regression settings. Experiments 6--11 test each extension on top of Smooth L1 with a gradient norm limit of 5, abbreviated as SL+C. The MSE runs use no clipping. The V3 and V4 extension comparisons therefore use \ex{3} and \ex{5} as their respective controls. The matrix lacks a V3 MSE run and combinations of multiple extensions.
+
+\begin{table}[htb]
+\centering
+\caption{Development results for all 11 configurations. Each policy encountered the same 200 scenes. The episode column gives the mean training duration. SD measures variation across training seeds. The last column counts inferred body collisions across all evaluation episodes in each row.}
+\label{tab:matrix}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rlllr r r r@{}}
+\toprule
+Exp. & Rule & Loss & Extension & Seeds & Episodes & Return $\pm$ SD & Collisions\\
+\midrule
+1 & V2 & MSE  & None & 5 & 713.0 & $222.88\pm17.23$ & 6/1000\\
+2 & V2 & SL+C & None & 5 & 571.4 & $216.13\pm13.78$ & 3/1000\\
+3 & V3 & SL+C & None & 5 & 818.0 & $234.80\pm15.53$ & 5/1000\\
+\midrule
+\textbf{4} & V4 & MSE & None & 5 & 804.0 & $\mathbf{241.35}\pm14.57$ & 13/1000\\
+5 & V4 & SL+C & None & 5 & 780.0 & $234.41\pm9.36$ & 14/1000\\
+6 & V4 & SL+C & Dueling & 5 & 740.0 & $233.06\pm13.60$ & 9/1000\\
+7 & V4 & SL+C & 3-step & 5 & 660.0 & $236.35\pm19.91$ & 92/1000\\
+8 & V4 & SL+C & PER & 5 & 688.0 & $235.20\pm14.38$ & 10/1000\\
+\midrule
+9 & V3 & SL+C & Dueling & 5 & 796.0 & $226.33\pm17.48$ & 7/1000\\
+10 & V3 & SL+C & 3-step & 5 & 710.0 & $233.31\pm13.05$ & 42/1000\\
+11 & V3 & SL+C & PER & 3 & 756.7 & $221.25\pm23.02$ & 12/600\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\subsection{Training seeds and evaluation scenes}
+We use training seeds 42--46, except for the three available V3 PER checkpoints (42--44). In V4, run $s$ uses reset seed $s+i$ at training episode $i$, starting with $i=1$. The sequences for different runs thus overlap. Each seed also controls initialization, exploration and replay sampling. The 25 V4 runs span five configurations and five seed labels.
+
+Each V4 run uses the same validation and selection sets. A separate development set of 200 scenes provides the basis for comparing configurations. The development results for seed 42 of Experiments 1 and 4 had already served as pipeline checks. We retained those results once each. We chose the configuration with the highest mean across training seeds and designated its strongest development seed for the demonstration. Before opening the held-out set, we fixed the identities of all 15 policies for the baseline, course protocol and selected configuration. Each policy then faced the same 200 new scenes. Appendix~\ref{app:setup} lists the reset seeds and implementation details.
+
+This procedure makes three choices at different levels. The 30-scene set selects weights within a run. Development scores choose a configuration across runs. The demonstration uses one of its policies, while the held-out comparison retains all five. We verified that initial observations matched across policies for each reset seed within a set.
+
+\subsection{Metrics and comparisons}
+For configuration $a$ and training seed $s$, let $u_{as}$ be the mean return over the 200 scenes in a given set. With $n$ available seeds we report
+\begin{equation}
+  \bar u_a=\frac{1}{n}\sum_s u_{as},
+  \qquad \sigma_a=\sqrt{\frac{1}{n}\sum_s (u_{as}-\bar u_a)^2}.
+  \label{eq:metric}
+\end{equation}
+The SD describes the observed seed means. For a comparison we average $u_{as}-u_{bs}$ over shared seed labels, count positive differences and examine the effect of dropping one pair at a time. Pairing aligns the scene set and seed label. Different policies still visit different states, and a thousand flights from five policies provide only five training runs. We use the comparisons descriptively.
+
+We distinguish reaching the 1,000-step limit, leaving the horizontal boundary, coming to rest (terminal reward $+100$) and an inferred body collision (terminal reward $-100$ without a boundary exit). Rest can occur outside the target. The collision label is an inference from the recorded outcome. The environment logs do not identify the exact point of impact.
+
+\section{Results and Analysis}
+\label{sec:results}
+
+\subsection{Effects of training protocols}
+The highest development mean was 241.35 for \ex{4}, the V4 agent with MSE, uniform replay, a standard output head and a one-step target (Table~\ref{tab:matrix}). Switching from V2 to V4 increased the observed mean by 18.47 with MSE and 18.28 with SL+C. Both comparisons favored V4 on four of five seeds.
+
+A different comparison changes the interpretation. Holding SL+C fixed and moving from the earlier greedy protocol to V4 changed the mean by $-0.39$ points (\ex{5} minus \ex{3}). Within V4, moving from SL+C to MSE raised it by 6.94. Thus the 6.55-point development gap between the selected configuration and the course model combines two changes. The comparison at a common loss gives little evidence for a further mean gain over V3. Across V4 configurations, the smallest seed SD belonged to \ex{5}, which would be relevant if consistency were the main objective.
+
+\subsection{Which checkpoints survived re-evaluation?}
+\label{sec:selectionresults}
+We reconstructed 918 validation checks and the scores of all 75 finalists. Of the 25 runs, seven preserved the complete ranking and four exchanged only second and third place. The remaining 14 runs (56\%) changed the winner. Eight winners had been last among the three candidates (Table~\ref{tab:ranks}). With a shortlist of two, these eight policies would have been excluded.
+
+\begin{table}[htb]
+\caption{Initial ranks of the eventual winners. The first three count columns give the number of winners at each rank. The gap is the stopping episode minus the selected episode, including zero gaps.}
+\label{tab:ranks}
+\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+V4 configuration & Rank 1 & Rank 2 & Rank 3 & Selected before stop & Median gap\\
+\midrule
+4\quad MSE & 1 & 3 & 1 & 5/5 & 120\\
+5\quad SL+C & 3 & 0 & 2 & 4/5 & 60\\
+6\quad Dueling & 2 & 2 & 1 & 4/5 & 40\\
+7\quad 3-step & 1 & 1 & 3 & 5/5 & 120\\
+8\quad PER & 4 & 0 & 1 & 5/5 & 120\\
+\midrule
+All runs & 11 & 6 & 8 & 23/25 & 120\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[htb]
+\centering
+\input{figures/selection}
+\caption{Two runs of \ex{4}. (A) Greedy check scores, their three-check trend and the trailing 100-episode training mean sampled every 20 episodes. Vertical lines mark selection and stopping. (B) Each line follows one checkpoint from validation to selection. Numbers at far left are training episodes.}
+\label{fig:rank}
+\end{figure}
+
+In the demonstration run (Figure~\ref{fig:rank}B), the episode-680 policy led the episode-800 policy by 11.69 points on eight scenes. On the second set the latter led by 32.19. Both scene identity and sample size changed. Without held-out scores for discarded policies we cannot estimate the benefit of this reversal.
+
+Only six stopping checkpoints entered the shortlist, and two won. The median gap was 120 episodes. Measured in training steps, the median was 30,196.
+
+In five of the 24 patience stops, the last four trend values were increasing. In Figure~\ref{fig:rank}A, the trend rose from 212.33 to 229.35 but stayed below the 248.11 needed to reset patience. Such a recovery can coexist with an earlier, stronger run of checks. Appendix~\ref{app:stop} examines the sensitivity of this observation to the length of the window.
+
+\subsection{Effects of algorithmic extensions}
+\label{sec:components}
+The three-step mean difference changed sign between V3 and V4 (Figure~\ref{fig:extensions}). Dueling had a lower mean under both protocols, with positive changes on two seeds in each. The V4 PER comparison is particularly sensitive to which seeds enter the average. The mean difference of $+0.79$ over five seeds becomes $-6.33$ over the three seeds available for V3 PER. Appendix~\ref{app:history} reports the seed-level inputs and contrasts over the common subsets.
+
+\begin{figure}[htb]
+\centering
+\input{figures/extensions}
+\caption{Development return with each extension minus its SL+C control within the same protocol. Circles show seed differences and diamonds show means. Wins count positive pairs. The last row restricts V4 PER to seeds 42--44, matching the coverage of V3 PER.}
+\label{fig:extensions}
+\end{figure}
+
+Three-step returns illustrate how a mean can obscure the behavior of individual policies. Under V4 the gains of 26.94 and 36.32 on seeds 45 and 46 offset losses on the other three seeds. The mean rose by 1.94 points, while the median paired change was $-8.72$. Timeouts fell from 132 to 76 per 1,000 development episodes, but inferred body collisions rose from 14 to 92. The change in failure modes was larger than the change in average return might suggest.
+
+\subsection{Held-out evaluation}
+\label{sec:test}
+The development winner retained the highest mean among the three configurations evaluated on held-out scenes (Table~\ref{tab:holdout}). Its 17.09-point lead over V2 included a 67.34-point difference on seed 46. The median paired difference was only 2.19 points. Omitting one seed at a time left the mean lead positive in all five cases, from 4.52 to 25.54 points.
+
+\begin{table}[htb]
+\centering
+\caption{Held-out returns and outcomes. Each row includes five policies on the same 200 scenes. SD is across policy means. No flight left the horizontal boundary. The last column counts inferred collisions.}
+\label{tab:holdout}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Configuration & Mean $\pm$ SD & Returns $<200$ & Rest & Timeout & Collision\\
+\midrule
+1\quad V2 baseline & $219.55\pm18.60$ & 240 & 860 & 133 & 7\\
+3\quad V3 course & $233.21\pm13.90$ & 212 & 838 & 155 & 7\\
+4\quad V4 selected & $\mathbf{236.64}\pm19.91$ & 125 & 906 & 78 & 16\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[htb]
+\centering
+\input{figures/holdout}
+\caption{Paired differences in held-out mean return. A positive value favors \ex{4}. The same scale is used in both panels. Seed 45 performed worse against both alternatives.}
+\label{fig:paired}
+\end{figure}
+
+Compared with V3, the mean advantage shrank to 3.43 points, with wins on three of five seeds. Dropping seed 44 gave $-1.66$ and dropping seed 42 gave $+9.53$, the extremes of the leave-one-out comparison. The course model also had a smaller across-seed SD. The demonstration policy scored 259.41 on this set. Its score describes a particular checkpoint chosen on development data, whereas 236.64 describes the training configuration.
+
+\subsection{Policy behavior and failure modes}
+\label{sec:behavior}
+We examined two patterns first noticed during development replays. The held-out analysis is descriptive and was performed after the policies had been fixed.
+
+\paragraph{Side thrust after contact.}
+Among flights that timed out, we checked whether both leg flags stayed active throughout the final 150 steps and a side engine fired in each successive block of 50 steps. This pattern occurred in 85 baseline flights, 108 course flights and 61 flights of the selected configuration, each out of 1,000. In \ex{4} it accounted for 78.2\% of timeouts but only 6.1\% of all flights. Among these 61 cases, the median was 75 side-engine actions in the last 150 steps, with no main-engine action. In 47 cases the body center was between the flags at first leg contact. Reaching the target area and settling promptly are distinct control problems.
+
+\paragraph{Position at first contact.}
+At the first observation with either leg touching, we recorded whether the body center lay outside the flags ($|x|>0.2$). This happened in 232/972 baseline flights with observed contact, 286/999 course flights and 167/1,000 selected flights. Among the latter 167 flights, 135 ended at rest, 16 timed out and 16 ended in inferred collisions. All 16 collisions for \ex{4} were in this group, and 13 came from seed 45. The concentration in one seed limits how far this association can be generalized. Appendix~\ref{app:behavior} compares five trajectories on the same terrain.
+
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+\subsection{What changed when the decisions were separated?}
+The validation record answers a practical question about the policy one would take away from training. Taking the last checkpoint, taking the highest eight-scene score and choosing the strongest finalist on a second set of scenes often lead to different choices. The two branches in Figure~\ref{fig:rule} let the training process tolerate temporary declines while preserving a policy observed earlier. A moving average can lag a recovery or decline, but in this design that lag does not force us to save the weights at the end of the window.
+
+A second distinction concerns what constitutes a good landing. The selected configuration reached rest 46 more times per thousand than the baseline and 68 more times than the course model. Yet it also had nine more inferred collisions than either. Even among its 906 flights ending at rest, the body center finished outside the flags in 108 cases. If the task required a precise touchdown or imposed a strict collision constraint, mean return alone would be insufficient for selecting a policy.
+
+\subsection{Computational cost}
+\label{sec:cost}
+The baseline, course and selected configurations averaged 713, 818 and 804 training episodes, respectively. Episode counts alone conceal both differences in flight length and the cost of evaluation. For \ex{4}, an average run used 392,527 training steps plus 196,872 steps for validation and 31,953 for finalist selection. This added roughly 58 evaluation steps per 100 training steps. Greedy rollouts require no backward pass, so this ratio differs from their share of elapsed time.
+
+Across all 25 V4 runs, training and internal evaluation took 7.03 hours of summed elapsed time. PER accounted for 3.15 hours. Its implementation constructs a probability vector over the replay buffer at each sample. Other workloads and differences in trajectory length also affect these timings. Historical records lack comparable step and timing breakdowns. The observed returns do not establish a sample-efficiency or speed advantage.
+
+\subsection{Limits of the evidence}
+All results concern a single simulator and its default scene distribution. The holdout tests new scenes with already trained weights. Estimating how often another training run would reproduce the result would require more training seeds. The sensitivity of the V3 comparison to one omitted pair illustrates this distinction. Repeated validation can also favor policies suited to the fixed scenes. The separate selection set reduces reliance on a single ranking but cannot remove the bias introduced by shortlisting.
+
+The protocol comparisons combine monitoring, evaluation cost, stopping logic and implementation changes. The design does not include matched interaction budgets, a full set of reverse ablations or combinations of multiple extensions. The action traces establish when the agent fired its engines. Whether suppressing those actions would lead to a safe landing requires a controlled intervention.
+
+\section{Conclusion}
+Under the fixed-validation protocol, a second set of scenes changed the selected policy in 14 of 25 runs. Across protocols, none of the three extensions improved mean development return consistently. The selected one-step Double DQN configuration retained the highest held-out mean, with a more robust advantage over the exploratory baseline than over the previous greedy protocol. Its remaining failures were concentrated in prolonged side thrust after touchdown and collisions associated with off-center contact.
+
+The most direct follow-up would freeze all three finalists from each new run and evaluate them, along with the stopping checkpoint, on fresh scenes. This comparison would quantify what the ranking changes are worth without changing the training trajectory.
+
+\clearpage
+\begingroup
+\small
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+\endgroup
+
+\clearpage
+\appendix
+\input{appendix}
+\end{document}

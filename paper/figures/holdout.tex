@@ -1,0 +1,23 @@
+% One pair of differences per training seed. The two axes use the same scale.
+\begin{tikzpicture}[x=1pt,y=1pt,font=\sffamily\footnotesize,text=ink]
+\foreach \base/\titletext/\avg/\col in {70/Exp 4 minus Exp 1/17.09/steel,259/Exp 4 minus Exp 3/3.43/pine}{
+  \node[font=\sffamily\bfseries\footnotesize,text=\col] at (\base+44,114) {\titletext};
+  \foreach \v in {-20,0,20,40,60}{
+    \draw[gridline] (\base+1.53*\v,14)--(\base+1.53*\v,105);
+    \node at (\base+1.53*\v,5) {$\v$};}
+  \draw[ink!60] (\base,14)--(\base,105);
+  \fill[\col] (\base+1.53*\avg,21) ++(0,4) -- ++(4,-4) -- ++(-4,-4) -- ++(-4,4) -- cycle;
+  \draw[gridline] (\base-43,29) -- (\base+119,29);
+}
+\foreach \seed/\a/\b [count=\i] in {42/1.431/-21.006,43/2.191/19.235,44/31.206/23.770,45/-16.743/-20.643,46/67.344/15.773}{
+  \pgfmathsetmacro{\yy}{112-15*\i}
+  \node at (12,\yy) {\seed};
+  \foreach \base/\val/\col in {70/\a/steel,259/\b/pine}{
+    \draw[\col,line width=1pt] (\base,\yy)--(\base+1.53*\val,\yy);
+    \fill[\col] (\base+1.53*\val,\yy) circle (2.55);}
+}
+\node[font=\sffamily\bfseries\footnotesize] at (12,114) {Seed};
+\node at (12,21) {Mean};
+\node[anchor=west,text=steel,fill=white,inner sep=1.5pt] at (102,21) {$+17.09$};
+\node[anchor=west,text=pine,fill=white,inner sep=1.5pt] at (270,21) {$+3.43$};
+\end{tikzpicture}
