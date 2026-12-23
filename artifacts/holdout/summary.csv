@@ -1,0 +1,4 @@
+exp,configuration,n_seeds,mean_of_means,std_of_means,n_scenes,below_200,at_rest,body_contact,out_of_bounds,time_limit,mean_stop_episode,mean_train_steps,mean_train_seconds
+1,V2 MSE,5,219.54967868998762,18.599601361913496,1000,240,860,7,0,133,713,,
+3,V3 SmoothL1 + clip,5,233.2098203523791,13.896492564410531,1000,212,838,7,0,155,818,,
+4,V4 MSE,5,236.6355420345365,19.91267778181837,1000,125,906,16,0,78,804,392527.4,908.1100680400152
