@@ -3,8 +3,8 @@
 # Gymnasium >= 1.x raises DeprecatedEnv for LunarLander-v2; use v3 (same task, maintained build).
 env_id: "LunarLander-v3"
 seed: 42
-# First GPU. Alternatives: 0 (YAML int), "cuda:1", "cuda". Use "auto" for CUDA-if-available else CPU.
-device: "cuda:0"
+# Prefer CUDA when available. Use "cpu" or "cuda:0" to select a device explicitly.
+device: "auto"
 
 training:
   lr: 5.0e-4
@@ -21,9 +21,9 @@ training:
   # Network head: false = standard Q head, true = Dueling DQN (value + advantage streams).
   dueling: false
   # TD loss: "smooth_l1" (Huber / PyTorch SmoothL1Loss) or "mse".
-  loss: "smooth_l1"
+  loss: "mse"
   # Max grad norm for local Q-network; 0 disables clipping.
-  grad_clip_norm: 5.0
+  grad_clip_norm: 0.0
   # Replay sampling: false = uniform replay, true = Prioritized Experience Replay (PER).
   prioritized_replay: false
   per_alpha: 0.6
